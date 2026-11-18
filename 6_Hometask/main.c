@@ -1,9 +1,12 @@
 #define _POSIX_C_SOURCE 200809L
 
+#include <dirent.h>
 #include <errno.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 int getProcessWorkingDir(long pid, char *cwd, size_t cwdSize) {
@@ -29,44 +32,61 @@ int getProcessWorkingDir(long pid, char *cwd, size_t cwdSize) {
 }
 
 int listRegularFiles(const char *dirPath) {
-    DIR* dir = opendir(dirPath);
+    DIR *dir = opendir(dirPath);
     if (!dir) {
         perror(dirPath);
-        return;
+        return 1;
     }
 
+    int result = 0;
     char fullpath[PATH_MAX];
     struct stat info;
-    struct dirent* entry;
 
-    errno = 0;
-    while ((entry = readdir(dir))) {
-        if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, "..")) continue;
+    for (;;) {
+        errno = 0;
+        struct dirent *entry = readdir(dir);
+        if (entry == NULL) {
+            if (errno != 0) {
+                perror("readdir");
+                result = 1;
+            }
+            break;
+        }
 
-        int n = snprintf(fullpath, sizeof(fullpath), "%s/%s", dirPath, e->d_name);
+        if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, "..")) {
+            continue;
+        }
+
+        int n = snprintf(fullpath, sizeof(fullpath), "%s/%s",
+                         dirPath, entry->d_name);
         if (n < 0 || (size_t)n >= sizeof(fullpath)) {
-            fprintf(stderr, "path too long: %s/%s\n", dirPath, e->d_name);
+            fprintf(stderr, "path too long: %s/%s\n", dirPath, entry->d_name);
+            result = 1;
             continue;
         }
 
         if (lstat(fullpath, &info) == -1) {
             perror(fullpath);
+            result = 1;
             continue;
         }
 
         if (S_ISDIR(info.st_mode)) {
             printf("directory: %s/\n", fullpath);
-            SearchDirectory(fullpath);
-        } else if (S_ISLNK(info.st_mode)) {
-            printf("symlink:   %s\n", fullpath);
-        }  else if (S_ISREG(info.st_mode)) {
+            if (listRegularFiles(fullpath) != 0) {
+                result = 1;
+            }
+        } else if (S_ISREG(info.st_mode)) {
             printf("regular file: %s\n", fullpath);
         }
-        errno = 0;
     }
-    if (errno) perror("readdir");
-    closedir(dir);
-};
+
+    if (closedir(dir) == -1) {
+        perror("closedir");
+        result = 1;
+    }
+    return result;
+}
 
 int main(int argc, char **argv) {
     if (argc != 2) {
