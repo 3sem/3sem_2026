@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 int getProcessWorkingDir(long pid, char *cwd, size_t cwdSize) {
@@ -27,6 +28,86 @@ int getProcessWorkingDir(long pid, char *cwd, size_t cwdSize) {
         return 1;
     }
     cwd[length] = '\0';
+
+    return 0;
+}
+
+int isTextFile(const char *path) {
+    int pipefd[2];
+    if (pipe(pipefd) == -1) {
+        perror("pipe");
+        return -1;
+    }
+
+    FILE *output = fdopen(pipefd[0], "r");
+    if (output == NULL) {
+        perror("fdopen");
+        close(pipefd[0]);
+        close(pipefd[1]);
+        return -1;
+    }
+
+    pid_t pid = fork();
+    if (pid == -1) {
+        perror("fork");
+        fclose(output);
+        close(pipefd[1]);
+        return -1;
+    }
+
+    if (pid == 0) {
+        close(pipefd[0]);
+        if (dup2(pipefd[1], STDOUT_FILENO) == -1) {
+            perror("dup2");
+            _exit(127);
+        }
+        if (pipefd[1] != STDOUT_FILENO) {
+            close(pipefd[1]);
+        }
+        execlp("file", "file", "-E", "--mime-type", "-b", "--",
+               path, (char *)NULL);
+        perror("execlp file");
+        _exit(127);
+    }
+
+    close(pipefd[1]);
+    char mime[256];
+    int result = -1;
+    if (fgets(mime, sizeof(mime), output) != NULL && strchr(mime, '\n')) {
+        result = strncmp(mime, "text/", 5) == 0;
+    }
+    fclose(output);
+
+    int status;
+    while (waitpid(pid, &status, 0) == -1) {
+        if (errno != EINTR) {
+            perror("waitpid");
+            return -1;
+        }
+    }
+    if (!WIFEXITED(status) || WEXITSTATUS(status) != 0 || result == -1) {
+        fprintf(stderr, "Cannot determine file type: %s\n", path);
+        return -1;
+    }
+    return result;
+}
+
+int listRegularFiles(const char *dirPath);
+
+int printfFileList (struct stat *fileInfo, char* filePath) {
+    if (S_ISDIR(fileInfo->st_mode)) {
+        printf("directory: %s/\n", filePath);
+        if (listRegularFiles(filePath) != 0) {
+            return 1;
+        }
+    } else if (S_ISREG(fileInfo->st_mode)) {
+        int text = isTextFile(filePath);
+        if (text == -1) {
+            return 1;
+        } else if (text == 1) {
+            printf("text file: %s\n", filePath);
+        }
+    }
 
     return 0;
 }
@@ -71,13 +152,8 @@ int listRegularFiles(const char *dirPath) {
             continue;
         }
 
-        if (S_ISDIR(info.st_mode)) {
-            printf("directory: %s/\n", fullpath);
-            if (listRegularFiles(fullpath) != 0) {
-                result = 1;
-            }
-        } else if (S_ISREG(info.st_mode)) {
-            printf("regular file: %s\n", fullpath);
+        if (printfFileList(&info, fullpath) != 0) {
+            result = 1;
         }
     }
 
