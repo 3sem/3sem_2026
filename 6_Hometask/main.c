@@ -28,6 +28,46 @@ int getProcessWorkingDir(long pid, char *cwd, size_t cwdSize) {
     return 0;
 }
 
+int listRegularFiles(const char *dirPath) {
+    DIR* dir = opendir(dirPath);
+    if (!dir) {
+        perror(dirPath);
+        return;
+    }
+
+    char fullpath[PATH_MAX];
+    struct stat info;
+    struct dirent* entry;
+
+    errno = 0;
+    while ((entry = readdir(dir))) {
+        if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, "..")) continue;
+
+        int n = snprintf(fullpath, sizeof(fullpath), "%s/%s", dirPath, e->d_name);
+        if (n < 0 || (size_t)n >= sizeof(fullpath)) {
+            fprintf(stderr, "path too long: %s/%s\n", dirPath, e->d_name);
+            continue;
+        }
+
+        if (lstat(fullpath, &info) == -1) {
+            perror(fullpath);
+            continue;
+        }
+
+        if (S_ISDIR(info.st_mode)) {
+            printf("directory: %s/\n", fullpath);
+            SearchDirectory(fullpath);
+        } else if (S_ISLNK(info.st_mode)) {
+            printf("symlink:   %s\n", fullpath);
+        }  else if (S_ISREG(info.st_mode)) {
+            printf("regular file: %s\n", fullpath);
+        }
+        errno = 0;
+    }
+    if (errno) perror("readdir");
+    closedir(dir);
+};
+
 int main(int argc, char **argv) {
     if (argc != 2) {
         fprintf(stderr, "Usage: %s <PID>\n", argv[0]);
@@ -48,6 +88,8 @@ int main(int argc, char **argv) {
         return 1;
     }
 
-    printf("PID: %ld\nWorking directory: %s\n", pid, cwd);
+    if (listRegularFiles(cwd) != 0) {
+        return 1;
+    }
     return 0;
 }
