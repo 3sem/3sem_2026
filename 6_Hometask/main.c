@@ -10,6 +10,47 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+int cpFile(const char* srcFilePath, const char* dstFilePath) {
+    FILE *src = fopen(srcFilePath, "rb");
+    if (src == NULL) {
+        perror(srcFilePath);
+        return -1;
+    }
+
+    FILE *dst = fopen(dstFilePath, "wb");
+    if (dst == NULL) {
+        perror(dstFilePath);
+        fclose(src);
+        return -1;
+    }
+
+    int result = 0;
+    char buffer[8192];
+    size_t count;
+
+    while ((count = fread(buffer, 1, sizeof(buffer), src)) > 0) {
+        if (fwrite(buffer, 1, count, dst) != count) {
+            perror("fwrite");
+            result = -1;
+            break;
+        }
+    }
+
+    if (ferror(src)) {
+        perror("fread");
+        result = -1;
+    }
+    if (fclose(src) == EOF) {
+        perror("fclose source");
+        result = -1;
+    }
+    if (fclose(dst) == EOF) {
+        perror("fclose destination");
+        result = -1;
+    }
+    return result;
+}
+
 int getProcessWorkingDir(long pid, char *cwd, size_t cwdSize) {
     char dirPath[PATH_MAX];
     int n = snprintf(dirPath, sizeof(dirPath), "/proc/%ld/cwd", pid);
@@ -32,81 +73,6 @@ int getProcessWorkingDir(long pid, char *cwd, size_t cwdSize) {
     return 0;
 }
 
-static void runFileUtility(const char *path, int pipefd[2]) {
-    close(pipefd[0]);
-    if (dup2(pipefd[1], STDOUT_FILENO) == -1) {
-        perror("dup2");
-        _exit(127);
-    }
-    if (pipefd[1] != STDOUT_FILENO) {
-        close(pipefd[1]);
-    }
-    execlp("file", "file", "-E", "--mime-type", "-b", "--",
-           path, (char *)NULL);
-    perror("execlp file");
-    _exit(127);
-}
-
-static int waitForProcess(pid_t pid) {
-    int status;
-    while (waitpid(pid, &status, 0) == -1) {
-        if (errno != EINTR) {
-            perror("waitpid");
-            return -1;
-        }
-    }
-    return WIFEXITED(status) && WEXITSTATUS(status) == 0 ? 0 : -1;
-}
-
-static int getFileMimeType(const char *path, char *mimeType, int bufferSize) {
-    int pipefd[2];
-    if (pipe(pipefd) == -1) {
-        perror("pipe");
-        return -1;
-    }
-
-    FILE *output = fdopen(pipefd[0], "r");
-    if (output == NULL) {
-        perror("fdopen");
-        close(pipefd[0]);
-        close(pipefd[1]);
-        return -1;
-    }
-
-    pid_t pid = fork();
-    if (pid == -1) {
-        perror("fork");
-        fclose(output);
-        close(pipefd[1]);
-        return -1;
-    }
-
-    if (pid == 0) {
-        runFileUtility(path, pipefd);
-    }
-
-    close(pipefd[1]);
-    int result = -1;
-    if (fgets(mimeType, bufferSize, output) != NULL && strchr(mimeType, '\n')) {
-        result = 0;
-    }
-    fclose(output);
-
-    if (waitForProcess(pid) != 0 || result == -1) {
-        fprintf(stderr, "Cannot determine file type: %s\n", path);
-        return -1;
-    }
-    return 0;
-}
-
-int isTextFile(const char *path) {
-    char mimeType[256];
-    if (getFileMimeType(path, mimeType, sizeof(mimeType)) != 0) {
-        return -1;
-    }
-    return strncmp(mimeType, "text/", 5) == 0;
-}
-
 int listRegularFiles(const char *dirPath);
 
 int printfFileList (struct stat *fileInfo, char* filePath) {
@@ -116,12 +82,7 @@ int printfFileList (struct stat *fileInfo, char* filePath) {
             return 1;
         }
     } else if (S_ISREG(fileInfo->st_mode)) {
-        int text = isTextFile(filePath);
-        if (text == -1) {
-            return 1;
-        } else if (text == 1) {
             printf("text file: %s\n", filePath);
-        }
     }
 
     return 0;
