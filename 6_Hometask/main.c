@@ -9,8 +9,14 @@
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <assert.h>
+
+#include "consts.h"
 
 int cpFile(const char* srcFilePath, const char* dstFilePath) {
+    assert(srcFilePath);
+    assert(dstFilePath);
+
     FILE *src = fopen(srcFilePath, "rb");
     if (src == NULL) {
         perror(srcFilePath);
@@ -52,6 +58,8 @@ int cpFile(const char* srcFilePath, const char* dstFilePath) {
 }
 
 int getProcessWorkingDir(long pid, char *cwd, size_t cwdSize) {
+    assert(cwd);
+
     char dirPath[PATH_MAX];
     int n = snprintf(dirPath, sizeof(dirPath), "/proc/%ld/cwd", pid);
     if (n < 0 || (size_t)n >= sizeof(dirPath)) {
@@ -75,37 +83,64 @@ int getProcessWorkingDir(long pid, char *cwd, size_t cwdSize) {
 
 int listRegularFiles(const char *dirPath);
 
-int printfFileList (struct stat *fileInfo, char* filePath) {
-    if (S_ISDIR(fileInfo->st_mode)) {
-        printf("directory: %s/\n", filePath);
-        if (listRegularFiles(filePath) != 0) {
-            return 1;
-        }
-    } else if (S_ISREG(fileInfo->st_mode)) {
-            printf("text file: %s\n", filePath);
+int backupFile(char* srcPath, char* dstPath) {
+    assert(srcPath);
+    assert(dstPath);
+
+    struct stat info = {};
+    if (lstat(srcPath, &info) == -1) {
+        perror(srcPath);
+        return errLSTAT;
     }
 
-    return 0;
+    if (S_ISDIR(fileInfo.st_mode)) {
+        if (backupDir(srcPath, dstPath) != 0) {
+            return 1;
+        }
+    } else if (S_ISREG(fileInfo.st_mode)) {
+        cpFile(srcPath, dstPath);
+    }
+
+    return errSUCCESS;
 }
 
-int listRegularFiles(const char *dirPath) {
-    DIR *dir = opendir(dirPath);
-    if (!dir) {
-        perror(dirPath);
+errorCode_t expandPath(struct dirent* dirEntry, char* path) {
+    assert(dirEntry);
+    assert(path);
+
+    int numOfPrinted = snprintf(path, sizeof(path), "%s/%s", path, dirEntry->d_name);
+    if (numOfPrinted < 0 || (size_t)numOfPrinted >= sizeof(path)) {
+        fprintf(stderr, "path too long: %s/%s\n", path, entry->d_name);
+        return errLONG_PATH;
+    }
+
+    return errSUCCESS;
+}
+
+int backupDir(char* srcPath, char* dstPath) {
+    assert(srcPath);
+    assert(dstPath);
+
+    DIR *srcDir = opendir(srcPath);
+    if (!srcDir) {
+        perror(srcPath);
         return 1;
     }
 
+    if (mkdir(dstPath, 0700) == -1) {
+        perror(dstDir);
+        return -1;
+    }
+
     int result = 0;
-    char fullpath[PATH_MAX];
-    struct stat info;
 
     for (;;) {
         errno = 0;
-        struct dirent *entry = readdir(dir);
-        if (entry == NULL) {
+        struct dirent *entry = readdir(srcDir);
+        if (!entry) {
             if (errno != 0) {
                 perror("readdir");
-                result = 1;
+                result = errREADDIR;
             }
             break;
         }
@@ -114,28 +149,24 @@ int listRegularFiles(const char *dirPath) {
             continue;
         }
 
-        int n = snprintf(fullpath, sizeof(fullpath), "%s/%s",
-                         dirPath, entry->d_name);
-        if (n < 0 || (size_t)n >= sizeof(fullpath)) {
-            fprintf(stderr, "path too long: %s/%s\n", dirPath, entry->d_name);
-            result = 1;
+        if (expandPath(entry, srcPath) != errSUCCESS) {
+            result = errLONG_PATH;
+            continue;
+        }
+        if (expandPath(entry, dstPath) != errSUCCESS) {
+            result = errLONG_PATH;
             continue;
         }
 
-        if (lstat(fullpath, &info) == -1) {
-            perror(fullpath);
+        if (backupFile(&info, srcPath, dstPath) != errSUCCESS) {
             result = 1;
             continue;
-        }
-
-        if (printfFileList(&info, fullpath) != 0) {
-            result = 1;
         }
     }
 
-    if (closedir(dir) == -1) {
+    if (closedir(srcDir) == -1) {
         perror("closedir");
-        result = 1;
+        result = errCLOSEDIR;
     }
     return result;
 }
@@ -143,7 +174,7 @@ int listRegularFiles(const char *dirPath) {
 int main(int argc, char **argv) {
     if (argc != 2) {
         fprintf(stderr, "Usage: %s <PID>\n", argv[0]);
-        return 1;
+        return errEXIT_FAILURE;
     }
 
     char *endptr = NULL;
@@ -152,16 +183,17 @@ int main(int argc, char **argv) {
     if (errno == ERANGE || endptr == argv[1] || *endptr != '\0' ||
         pid <= 0 || pid > INT_MAX) {
         fprintf(stderr, "Invalid PID: %s\n", argv[1]);
-        return 1;
+        return errEXIT_FAILURE;
     }
 
     char cwd[PATH_MAX];
-    if (getProcessWorkingDir(pid, cwd, sizeof(cwd)) != 0) {
-        return 1;
+    if (getProcessWorkingDir(pid, cwd, sizeof(cwd)) != errSUCCESS) {
+        return errEXIT_FAILURE;
     }
 
     if (listRegularFiles(cwd) != 0) {
-        return 1;
+        return errEXIT_FAILURE;
     }
     return 0;
 }
+
