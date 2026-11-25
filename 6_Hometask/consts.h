@@ -7,7 +7,7 @@ enum errorCode_t {
     errLONG_PATH = 2,
     errREADDIR = 3,
     errCLOSEDIR = 4,
-}
+};
 
 
 #endif
