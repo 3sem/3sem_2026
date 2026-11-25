@@ -12,37 +12,38 @@
 #include "consts.h"
 #include "fileFuncs.h"
 
-int backupFile(const char *srcPath, const char *dstPath) {
+errorCode_t backupFile(const char *srcPath, const char *dstPath) {
     assert(srcPath);
     assert(dstPath);
 
-    struct stat info = {};
+    struct stat info = {0};
     if (lstat(srcPath, &info) == -1) {
         perror(srcPath);
-        return errEXIT_FAILURE;
+        return errLSTAT;
     }
 
     if (S_ISDIR(info.st_mode)) {
-        if (backupDir(srcPath, dstPath) != 0) {
-            return 1;
-        }
+        return backupDir(srcPath, dstPath);
     } else if (S_ISREG(info.st_mode)) {
-        if (cpFile(srcPath, dstPath) != 0) {
-            return errEXIT_FAILURE;
-        }
+        return cpFile(srcPath, dstPath);
     }
 
     return errSUCCESS;
 }
 
-enum errorCode_t expandPath(const struct dirent *dirEntry, const char *dirPath,
-                            char *path) {
+errorCode_t expandPath(const struct dirent *dirEntry, const char *dirPath,
+                       char *path) {
     assert(dirEntry);
     assert(dirPath);
     assert(path);
+    assert(sizeof(path) >= PATH_MAX);
 
     int numOfPrinted = snprintf(path, PATH_MAX, "%s/%s", dirPath, dirEntry->d_name);
-    if (numOfPrinted < 0 || (size_t)numOfPrinted >= PATH_MAX) {
+    if (numOfPrinted < 0) {
+        perror("snprintf");
+        return errFORMAT;
+    }
+    if ((size_t)numOfPrinted >= PATH_MAX) {
         fprintf(stderr, "path too long: %s/%s\n", dirPath, dirEntry->d_name);
         return errLONG_PATH;
     }
@@ -50,23 +51,25 @@ enum errorCode_t expandPath(const struct dirent *dirEntry, const char *dirPath,
     return errSUCCESS;
 }
 
-int backupDir(const char *srcPath, const char *dstPath) {
+errorCode_t backupDir(const char *srcPath, const char *dstPath) {
     assert(srcPath);
     assert(dstPath);
 
     DIR *srcDir = opendir(srcPath);
     if (!srcDir) {
         perror(srcPath);
-        return 1;
+        return errOPENDIR;
     }
 
     if (mkdir(dstPath, 0700) == -1) {
         perror(dstPath);
-        closedir(srcDir);
-        return errEXIT_FAILURE;
+        if (closedir(srcDir) == -1) {
+            perror("closedir");
+        }
+        return errMKDIR;
     }
 
-    int result = 0;
+    errorCode_t result = errSUCCESS;
 
     for (;;) {
         errno = 0;
@@ -74,7 +77,9 @@ int backupDir(const char *srcPath, const char *dstPath) {
         if (!entry) {
             if (errno != 0) {
                 perror("readdir");
-                result = errREADDIR;
+                if (result == errSUCCESS) {
+                    result = errREADDIR;
+                }
             }
             break;
         }
@@ -83,28 +88,26 @@ int backupDir(const char *srcPath, const char *dstPath) {
             continue;
         }
 
-        char srcFilePath[PATH_MAX];
-        char dstFilePath[PATH_MAX];
-        assert(sizeof(srcFilePath) >= PATH_MAX);
-        assert(sizeof(dstFilePath) >= PATH_MAX);
-        if (expandPath(entry, srcPath, srcFilePath) != errSUCCESS) {
-            result = errLONG_PATH;
-            continue;
-        }
-        if (expandPath(entry, dstPath, dstFilePath) != errSUCCESS) {
-            result = errLONG_PATH;
-            continue;
-        }
+        char srcFilePath[PATH_MAX] = {};
+        char dstFilePath[PATH_MAX] = {};
 
-        if (backupFile(srcFilePath, dstFilePath) != errSUCCESS) {
-            result = 1;
-            continue;
+        errorCode_t error = expandPath(entry, srcPath, srcFilePath);
+        if (error == errSUCCESS) {
+            error = expandPath(entry, dstPath, dstFilePath);
+        }
+        if (error == errSUCCESS) {
+            error = backupFile(srcFilePath, dstFilePath);
+        }
+        if (result == errSUCCESS && error != errSUCCESS) {
+            result = error;
         }
     }
 
     if (closedir(srcDir) == -1) {
         perror("closedir");
-        result = errCLOSEDIR;
+        if (result == errSUCCESS) {
+            result = errCLOSEDIR;
+        }
     }
     return result;
 }

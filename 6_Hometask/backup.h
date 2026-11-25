@@ -1,8 +1,10 @@
 #ifndef BACKUP_H
 #define BACKUP_H
 
-int backupFile(const char *srcPath, const char *dstPath);
+#include "consts.h"
 
-int backupDir(const char *srcPath, const char *dstPath);
+errorCode_t backupFile(const char *srcPath, const char *dstPath);
+
+errorCode_t backupDir(const char *srcPath, const char *dstPath);
 
 #endif
