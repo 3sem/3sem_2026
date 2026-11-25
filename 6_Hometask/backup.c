@@ -36,7 +36,6 @@ errorCode_t expandPath(const struct dirent *dirEntry, const char *dirPath,
     assert(dirEntry);
     assert(dirPath);
     assert(path);
-    assert(sizeof(path) >= PATH_MAX);
 
     int numOfPrinted = snprintf(path, PATH_MAX, "%s/%s", dirPath, dirEntry->d_name);
     if (numOfPrinted < 0) {

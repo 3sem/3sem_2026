@@ -1,9 +1,12 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include <assert.h>
+#include <errno.h>
+#include <sys/wait.h>
 #include <limits.h>
 #include <stdio.h>
 #include <unistd.h>
+#include <fcntl.h>
 
 #include "consts.h"
 #include "fileFuncs.h"
@@ -63,7 +66,6 @@ errorCode_t cpFile(const char *srcFilePath, const char *dstFilePath) {
 
 errorCode_t getProcessWorkingDir(long pid, char *cwd) {
     assert(cwd);
-    assert(sizeof(cwd) >= PATH_MAX);
 
     char dirPath[PATH_MAX];
     int n = snprintf(dirPath, sizeof(dirPath), "/proc/%ld/cwd", pid);
@@ -90,3 +92,73 @@ errorCode_t getProcessWorkingDir(long pid, char *cwd) {
     return errSUCCESS;
 }
 
+errorCode_t createDiff(const char *oldPath,
+                       const char *newPath,
+                       const char *diffPath) {
+    assert(oldPath);
+    assert(newPath);
+    assert(diffPath);
+
+    int fd = open(diffPath, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    if (fd == -1) {
+        perror(diffPath);
+        return errOPEN;
+    }
+
+    pid_t pid = fork();
+    if (pid == -1) {
+        perror("fork");
+        if (close(fd) == -1) {
+            perror("close diff file");
+        }
+        return errFORK;
+    }
+
+    if (pid == 0) {
+        if (dup2(fd, STDOUT_FILENO) == -1) {
+            perror("dup2");
+            _exit(126);
+        }
+        if (fd != STDOUT_FILENO && close(fd) == -1) {
+            perror("close diff file");
+            _exit(125);
+        }
+        execlp("diff", "diff", "-u", "--", oldPath, newPath, (char *)NULL);
+        perror("execlp diff");
+        _exit(127);
+    }
+
+    errorCode_t result = errSUCCESS;
+    if (close(fd) == -1) {
+        perror("close diff file");
+        result = errCLOSE;
+    }
+
+    int status;
+    while (waitpid(pid, &status, 0) == -1) {
+        if (errno == EINTR) {
+            continue;
+        }
+        perror("waitpid");
+        return result == errSUCCESS ? errWAITPID : result;
+    }
+
+    errorCode_t childError = errSUCCESS;
+    if (!WIFEXITED(status)) {
+        fprintf(stderr, "diff terminated by a signal\n");
+        childError = errDIFF;
+    } else {
+        int exitCode = WEXITSTATUS(status);
+        if (exitCode == 125) {
+            childError = errCLOSE;
+        } else if (exitCode == 126) {
+            childError = errDUP2;
+        } else if (exitCode == 127) {
+            childError = errEXEC;
+        } else if (exitCode > 1) {
+            fprintf(stderr, "diff failed with exit code %d\n", exitCode);
+            childError = errDIFF;
+        }
+    }
+    return result == errSUCCESS ? childError : result;
+}

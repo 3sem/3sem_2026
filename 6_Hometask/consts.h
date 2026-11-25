@@ -1,6 +1,8 @@
 #ifndef CONSTS_H
 #define CONSTS_H
 
+#include <stddef.h>
+
 typedef enum errorCode_t {
     errSUCCESS = 0,
     errEXIT_FAILURE = 1,
@@ -17,9 +19,14 @@ typedef enum errorCode_t {
     errOPENDIR,
     errBUFFER_SIZE,
     errFORMAT,
+    errFORK,
+    errDUP2,
+    errEXEC,
+    errWAITPID,
+    errDIFF,
 } errorCode_t;
 
-const size_t FILE_CP_BUFFER_SIZE = 8192;
+static const size_t FILE_CP_BUFFER_SIZE = 8192;
 
 
 #endif

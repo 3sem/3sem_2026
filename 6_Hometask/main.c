@@ -7,10 +7,11 @@
 
 #include "consts.h"
 #include "fileFuncs.h"
+#include "backup.h"
 
 int main(int argc, char **argv) {
-    if (argc != 2) {
-        fprintf(stderr, "Usage: %s <PID>\n", argv[0]);
+    if (argc != 3) {
+        fprintf(stderr, "Usage: %s <PID> <backup-directory>\n", argv[0]);
         return EXIT_FAILURE;
     }
 
@@ -23,8 +24,12 @@ int main(int argc, char **argv) {
         return EXIT_FAILURE;
     }
 
-    char cwd[PATH_MAX];
+    char cwd[PATH_MAX] = {};
     errorCode_t error = getProcessWorkingDir(pid, cwd);
+    if (error != errSUCCESS) {
+        return EXIT_FAILURE;
+    }
 
+    error = backupDir(cwd, argv[2]);
     return error == errSUCCESS ? EXIT_SUCCESS : EXIT_FAILURE;
 }

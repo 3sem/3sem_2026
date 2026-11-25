@@ -7,4 +7,8 @@ errorCode_t cpFile(const char *srcFilePath, const char *dstFilePath);
 
 errorCode_t getProcessWorkingDir(long pid, char *cwd);
 
+errorCode_t createDiff(const char* oldPath,
+                       const char* newPath,
+                       const char* diffPath);
+
 #endif
