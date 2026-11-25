@@ -162,3 +162,45 @@ errorCode_t createDiff(const char *oldPath,
     }
     return result == errSUCCESS ? childError : result;
 }
+
+errorCode_t applyDiff(const char *filePath, const char *diffPath) {
+    assert(filePath);
+    assert(diffPath);
+
+    pid_t pid = fork();
+    if (pid == -1) {
+        perror("fork");
+        return errFORK;
+    }
+
+    if (pid == 0) {
+        execlp("patch", "patch", "--batch", "--forward",
+               "-i", diffPath, "--", filePath, (char *)NULL);
+        perror("execlp patch");
+        _exit(127);
+    }
+
+    int status;
+    while (waitpid(pid, &status, 0) == -1) {
+        if (errno == EINTR) {
+            continue;
+        }
+        perror("waitpid");
+        return errWAITPID;
+    }
+
+    if (!WIFEXITED(status)) {
+        fprintf(stderr, "patch terminated by a signal\n");
+        return errPATCH;
+    }
+
+    int exitCode = WEXITSTATUS(status);
+    if (exitCode == 127) {
+        return errEXEC;
+    }
+    if (exitCode != 0) {
+        fprintf(stderr, "patch failed with exit code %d\n", exitCode);
+        return errPATCH;
+    }
+    return errSUCCESS;
+}

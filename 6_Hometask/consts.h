@@ -24,6 +24,7 @@ typedef enum errorCode_t {
     errEXEC,
     errWAITPID,
     errDIFF,
+    errPATCH,
 } errorCode_t;
 
 static const size_t FILE_CP_BUFFER_SIZE = 8192;

@@ -11,4 +11,6 @@ errorCode_t createDiff(const char* oldPath,
                        const char* newPath,
                        const char* diffPath);
 
+errorCode_t applyDiff(const char *filePath, const char *diffPath);
+
 #endif
