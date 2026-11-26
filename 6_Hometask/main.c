@@ -30,6 +30,6 @@ int main(int argc, char **argv) {
         return EXIT_FAILURE;
     }
 
-    error = backupDir(cwd, argv[2]);
+    error = initBackup(cwd, argv[2]);
     return error == errSUCCESS ? EXIT_SUCCESS : EXIT_FAILURE;
 }
