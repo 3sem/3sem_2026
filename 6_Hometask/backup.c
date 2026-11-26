@@ -31,19 +31,18 @@ errorCode_t backupFile(const char *srcPath, const char *dstPath) {
     return errSUCCESS;
 }
 
-errorCode_t expandPath(const struct dirent *dirEntry, const char *dirPath,
-                       char *path) {
-    assert(dirEntry);
+errorCode_t expandPath(char *path, const char *dirPath, const char *dirEntryName) {
+    assert(dirEntryName);
     assert(dirPath);
     assert(path);
 
-    int numOfPrinted = snprintf(path, PATH_MAX, "%s/%s", dirPath, dirEntry->d_name);
+    int numOfPrinted = snprintf(path, PATH_MAX, "%s/%s", dirPath, dirEntryName);
     if (numOfPrinted < 0) {
         perror("snprintf");
         return errFORMAT;
     }
     if ((size_t)numOfPrinted >= PATH_MAX) {
-        fprintf(stderr, "path too long: %s/%s\n", dirPath, dirEntry->d_name);
+        fprintf(stderr, "path too long: %s/%s\n", dirPath, dirEntryName);
         return errLONG_PATH;
     }
 
@@ -90,9 +89,9 @@ errorCode_t backupDir(const char *srcPath, const char *dstPath) {
         char srcFilePath[PATH_MAX] = {};
         char dstFilePath[PATH_MAX] = {};
 
-        errorCode_t error = expandPath(entry, srcPath, srcFilePath);
+        errorCode_t error = expandPath(srcFilePath, srcPath, entry->d_name);
         if (error == errSUCCESS) {
-            error = expandPath(entry, dstPath, dstFilePath);
+            error = expandPath(dstFilePath, dstPath, entry->d_name);
         }
         if (error == errSUCCESS) {
             error = backupFile(srcFilePath, dstFilePath);
@@ -111,3 +110,47 @@ errorCode_t backupDir(const char *srcPath, const char *dstPath) {
     return result;
 }
 
+errorCode_t initBackup(const char *sourceDir, const char *backupDirPath) {
+    assert(sourceDir);
+    assert(backupDirPath);
+
+    errorCode_t error = errSUCCESS;
+
+    if (mkdir(backupDirPath, 0700) == -1) {
+        perror(backupDirPath);
+        return errMKDIR;
+    }
+
+    char samplesDirPath[PATH_MAX] = {0};
+    error = expandPath(samplesDirPath, backupDirPath, "samples/");
+    if (error != errSUCCESS) {
+        return error;
+    }
+
+    if (mkdir(samplesDirPath, 0700) == -1) {
+        perror(samplesDirPath);
+        return errMKDIR;
+    }
+
+    char initialDirPath[PATH_MAX] = {0};
+    error = expandPath(initialDirPath, backupDirPath, "initial/");
+    if (error != errSUCCESS) {
+        return error;
+    }
+    error = backupDir(sourceDir, initialDirPath);
+    if (error != errSUCCESS) {
+        return error;
+    }
+
+    char previousDirPath[PATH_MAX] = {0};
+    error = expandPath(previousDirPath, backupDirPath, "previous/");
+    if (error != errSUCCESS) {
+        return error;
+    }
+    error = backupDir(sourceDir, previousDirPath);
+    if (error != errSUCCESS) {
+        return error;
+    }
+
+    return errSUCCESS;
+}
