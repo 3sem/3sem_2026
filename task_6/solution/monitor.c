@@ -13,17 +13,23 @@
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <time.h>
+#include <inttypes.h>
 
 enum { PROC_PATH_CAPACITY      = 64,
        ENCODING_NAME_CAPACITY  = 32,
        DIFF_LINE_CAPACITY      = 4096 };
 static const unsigned int SAMPLE_INTERVAL_SECONDS = 1;
+static const char PENDING_COPY_TEMPLATE[] = ".backup-pending-XXXXXX";
 
 typedef struct {
     pid_t targetPid;
     DIR *directory;
     char path[PATH_MAX];
     char backupPath[PATH_MAX];
+    char workingPath[PATH_MAX];
+    char pendingPath[sizeof(PENDING_COPY_TEMPLATE)];
+    FILE *journal;
 } CwdWatch;
 
 typedef struct {
@@ -36,7 +42,11 @@ static int bindCwd(CwdWatch *watch, pid_t targetPid);
 static int saveInitialCopy(CwdWatch *watch, char *backupPath);
 static int copyBackupFile(int cwdFd, int backupFd, const char *name);
 static int monitorCwd(CwdWatch *watch);
-static void printFileDiff(int cwdFd, const char *oldPath, const char *name);
+static int openCopyDirectories(CwdWatch *watch, DIR **pending);
+static int writeCwdSample(CwdWatch *watch, int pendingFd, size_t sampleNumber);
+static int recordFileChange(CwdWatch *watch, int cwdFd, int pendingFd, const char *name);
+static int finishPendingCopies(DIR *pending, int workingFd);
+static int printFileDiff(int cwdFd, const char *oldPath, const char *name, FILE *destination);
 
 static int isRegularTextFile(int cwdFd, const char* fileName);
 
@@ -56,6 +66,15 @@ int runMonitor(void *context)
             return -1;
         }
 
+        char journalPath[sizeof(backupPath) + sizeof(".log") - 1];
+        snprintf(journalPath, sizeof(journalPath), "%s.log", backupPath);
+        watch.journal = fopen(journalPath, "wxe");
+        if (watch.journal == NULL) {
+            perror(journalPath);
+            closeCwd(&watch);
+            return -1;
+        }
+
         result = monitorCwd(&watch);
     }
     
@@ -65,6 +84,10 @@ int runMonitor(void *context)
 
 static void closeCwd(CwdWatch *watch)
 {
+    if (watch->journal != NULL && fclose(watch->journal) == EOF)
+        perror("fclose journal");
+    watch->journal = NULL;
+
     if (watch->directory != NULL && closedir(watch->directory) == -1)
         perror("closedir");
 
@@ -102,7 +125,7 @@ static int bindCwd(CwdWatch *watch, pid_t targetPid)
     return 0;
 }
 
-static int readCwdSample(CwdWatch *watch, CwdSample *sample, int backupFd)
+static int readCwdSample(CwdWatch *watch, CwdSample *sample, int backupFd, int pendingFd)
 {
     int cwdFd = dirfd(watch->directory);
     sample->regularFileCount = 0;
@@ -119,8 +142,6 @@ static int readCwdSample(CwdWatch *watch, CwdSample *sample, int backupFd)
             return -1;
         }
 
-
-
         struct stat info;
         if (fstatat(cwdFd, entry->d_name, &info, AT_SYMLINK_NOFOLLOW) == -1) {
             if (errno == ENOENT)
@@ -135,15 +156,8 @@ static int readCwdSample(CwdWatch *watch, CwdSample *sample, int backupFd)
                 if (backupFd >= 0) {
                     if (copyBackupFile(cwdFd, backupFd, entry->d_name) == -1)
                         return -1;
-                } else {
-                    char oldPath[PATH_MAX];
-                    int length = snprintf(oldPath, sizeof(oldPath), "%s/%s",
-                                          watch->backupPath, entry->d_name);
-
-                    if (length >= 0 && (size_t)length < sizeof(oldPath) &&
-                        access(oldPath, F_OK) == 0) {
-                        printFileDiff(cwdFd, oldPath, entry->d_name);
-                    }
+                } else if (recordFileChange(watch, cwdFd, pendingFd, entry->d_name) == -1) {
+                    return -1;
                 }
             }
         }
@@ -152,16 +166,78 @@ static int readCwdSample(CwdWatch *watch, CwdSample *sample, int backupFd)
 
 static int monitorCwd(CwdWatch *watch)
 {
-    for (;;) {
-        CwdSample sample;
-        if (readCwdSample(watch, &sample, -1) == -1)
-            return -1;
+    DIR *pending;
+    int workingFd = openCopyDirectories(watch, &pending);
+    if (workingFd == -1)
+        return -1;
 
-        printf("PID %ld | cwd: %s | files: %zu | text files: %zu\n",
-               (long)watch->targetPid, watch->path, sample.regularFileCount, sample.textFileCount);
-        fflush(stdout);
+    int pendingFd = dirfd(pending);
+    for (size_t sampleNumber = 1;; ++sampleNumber) {
+        if (writeCwdSample(watch, pendingFd, sampleNumber) == -1 ||
+            finishPendingCopies(pending, workingFd) == -1)
+            break;
+
         sleep(SAMPLE_INTERVAL_SECONDS);
     }
+
+    finishPendingCopies(pending, -1);
+    closedir(pending);
+    rmdir(watch->pendingPath);
+    close(workingFd);
+    return -1;
+}
+
+static int openCopyDirectories(CwdWatch *watch, DIR **pending)
+{
+    int length = snprintf(watch->workingPath, sizeof(watch->workingPath), "%s.work",
+                          watch->backupPath);
+    if (length < 0 || (size_t)length >= sizeof(watch->workingPath))
+        return -1;
+    if (mkdir(watch->workingPath, 0700) == -1) {
+        perror(watch->workingPath);
+        return -1;
+    }
+changed
+    int workingFd = open(watch->workingPath, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (workingFd == -1) {
+        perror(watch->workingPath);
+        return -1;
+    }
+
+    strcpy(watch->pendingPath, PENDING_COPY_TEMPLATE);
+    if (mkdtemp(watch->pendingPath) == NULL) {
+        perror("mkdtemp");
+        close(workingFd);
+        return -1;
+    }
+    *pending = opendir(watch->pendingPath);
+    if (*pending == NULL) {
+        perror(watch->pendingPath);
+        rmdir(watch->pendingPath);
+        close(workingFd);
+        return -1;
+    }
+
+    return workingFd;
+}
+
+static int writeCwdSample(CwdWatch *watch, int pendingFd, size_t sampleNumber)
+{
+    FILE *journal = watch->journal;
+    if (fprintf(journal, "SAMPLE %zu %jd\n", sampleNumber, (intmax_t)time(NULL)) < 0) {
+        perror("journal");
+        return -1;
+    }
+
+    CwdSample sample;
+    if (readCwdSample(watch, &sample, -1, pendingFd) == -1)
+        return -1;
+
+    if (fputs("END\n", journal) == EOF || fflush(journal) == EOF) {
+        perror("journal");
+        return -1;
+    }
+    return 0;
 }
 
 static int isRegularTextFile(int cwdFd, const char* fileName){
@@ -215,7 +291,7 @@ static int saveInitialCopy(CwdWatch *watch, char *backupPath)
 
     CwdSample sample;
     int backupFd = dirfd(backup);
-    int result = readCwdSample(watch, &sample, backupFd);
+    int result = readCwdSample(watch, &sample, backupFd, -1);
     if (result == -1) {
         struct dirent *entry;
         while ((entry = readdir(backup)) != NULL) {
@@ -263,7 +339,73 @@ static int copyBackupFile(int cwdFd, int backupFd, const char *name)
     return copied == -1 ? -1 : 0;
 }
 
-static void printFileDiff(int cwdFd, const char *oldPath, const char *name)
+static int recordFileChange(CwdWatch *watch, int cwdFd, int pendingFd, const char *name)
+{
+    char oldPath[PATH_MAX];
+    int length = snprintf(oldPath, sizeof(oldPath), "%s/%s", watch->workingPath, name);
+    if (length < 0 || (size_t)length >= sizeof(oldPath))
+        return -1;
+    if (access(oldPath, F_OK) == -1) {
+        if (errno != ENOENT) {
+            perror(oldPath);
+            return -1;
+        }
+        length = snprintf(oldPath, sizeof(oldPath), "%s/%s", watch->backupPath, name);
+        if (length < 0 || (size_t)length >= sizeof(oldPath))
+            return -1;
+        if (access(oldPath, F_OK) == -1) {
+            if (errno == ENOENT)
+                return 0;
+            perror(oldPath);
+            return -1;
+        }
+    }
+
+    if (copyBackupFile(cwdFd, pendingFd, name) == -1)
+        return -1;
+
+    if (isRegularTextFile(pendingFd, name)) {
+        int diffResult = printFileDiff(pendingFd, oldPath, name, watch->journal);
+        if (diffResult == -1)
+            return -1;
+        if (diffResult == 1)
+            return 0;
+    }
+
+    if (unlinkat(pendingFd, name, 0) == -1) {
+        perror(name);
+        return -1;
+    }
+    return 0;
+}
+
+static int finishPendingCopies(DIR *pending, int workingFd)
+{
+    int pendingFd = dirfd(pending);
+    rewinddir(pending);
+    for (;;) {
+        errno = 0;
+        struct dirent *entry = readdir(pending);
+        if (entry == NULL) {
+            if (errno == 0)
+                return 0;
+            perror("readdir pending copies");
+            return -1;
+        }
+        const char *name = entry->d_name;
+        if (strcmp(name, ".") == 0 || strcmp(name, "..") == 0)
+            continue;
+
+        int result = workingFd >= 0 ? renameat(pendingFd, name, workingFd, name)
+                                    : unlinkat(pendingFd, name, 0);
+        if (result == -1) {
+            perror(name);
+            return -1;
+        }
+    }
+}
+
+static int printFileDiff(int cwdFd, const char *oldPath, const char *name, FILE *destination)
 {
     char currentPath[NAME_MAX + sizeof("./")];
     snprintf(currentPath, sizeof(currentPath), "./%s", name);
@@ -272,20 +414,41 @@ static void printFileDiff(int cwdFd, const char *oldPath, const char *name)
     int outputFd;
     pid_t pid = spawnCommandWithStdout(cwdFd, argv, &outputFd);
     if (pid < 0)
-        return;
+        return -1;
 
+    int result = 0;
     FILE *output = fdopen(outputFd, "r");
     if (output != NULL) {
         char line[DIFF_LINE_CAPACITY];
-        while (fgets(line, sizeof(line), output) != NULL)
-            fputs(line, stdout);
-        if (ferror(output))
+        while (fgets(line, sizeof(line), output) != NULL) {
+            if (fputs(line, destination) == EOF) {
+                perror("journal");
+                result = -1;
+                break;
+            }
+        }
+        if (ferror(output)) {
             perror("read diff output");
+            result = -1;
+        }
         fclose(output);
     } else {
         perror("fdopen");
         close(outputFd);
+        result = -1;
     }
 
-    waitpid(pid, NULL, 0);
+    int status;
+    pid_t waited;
+    do {
+        waited = waitpid(pid, &status, 0);
+    } while (waited == -1 && errno == EINTR);
+
+    if (waited == -1) {
+        perror("waitpid");
+        return -1;
+    }
+    if (result == -1 || !WIFEXITED(status) || WEXITSTATUS(status) > 1)
+        return -1;
+    return WEXITSTATUS(status);
 }
