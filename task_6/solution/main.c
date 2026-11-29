@@ -1,5 +1,7 @@
 #include "monitor.h"
 #include "ui.h"
+#include "common/daemon/daemon.h"
+#include "common/daemon/daemon-control.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -7,15 +9,19 @@
 int main(int argc, char *argv[]){
     bool daemonMode = false;
     const char *pidText;
+    const char *command;
+    MonitorContext context = {0};
 
-    if (flagsHandle(argc, argv, &daemonMode, &pidText) == -1) {
-        fprintf(stderr, "Usage: %s [-i|--interactive|-d|--daemon] PID\n",
-                argv[0]);
+    if (flagsHandle(argc, argv, &daemonMode, &pidText, &context.socketPath, &command) == -1) {
+        fprintf(stderr, "Usage: %s [-i|--interactive|-d|--daemon] [--socket PATH] PID\n"
+                        "       %s --socket PATH --control COMMAND\n", argv[0], argv[0]);
         return EXIT_FAILURE;
     }
 
-    pid_t targetPid = 0;
-    if (parsePid(pidText, &targetPid) == -1) {
+    if (command != NULL)
+        return sendDaemonCommand(context.socketPath, command) == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
+
+    if (parsePid(pidText, &context.targetPid) == -1) {
         fprintf(stderr, "Invalid PID: %s\n", pidText);
         return EXIT_FAILURE;
     }
@@ -23,12 +29,6 @@ int main(int argc, char *argv[]){
     printf("Mode: %s, PID: %s\n",
            daemonMode ? "daemon" : "interactive", pidText);
 
-    if(daemonMode){
-        printf("not implemented yet\n");
-    }
-    else{
-        return runMonitor(&targetPid) == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
-    }
-
-    return EXIT_SUCCESS;
+    int result = daemonMode ? runDaemon(runMonitor, &context) : runMonitor(&context);
+    return result == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }
