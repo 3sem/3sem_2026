@@ -37,7 +37,7 @@ int sendFile(const char* inputFileName, size_t chunkSize){
     }
 
     puts("Connected to receiver");
-    
+
 
     FileBuffer buffer = {0};
     if(readFileBuffer(inputFileName, &buffer) == -1) return -1;
@@ -84,7 +84,7 @@ int receiveFile(const char* outputFileName, size_t chunkSize)
 
     printf("Waiting for sender!\n");
     fflush(stdout);
-    
+
 
     int conn_fd = accept(sock_fd, NULL, NULL);
     if (conn_fd == -1) {
