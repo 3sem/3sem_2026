@@ -44,3 +44,34 @@ pid_t forkProc(void)
     }
     return pid;
 }
+
+pid_t spawnCommandWithStdout(int cwdFd, char *const argv[], int *stdoutFd)
+{
+    int output[2];
+    if (createPipe(output) != 0)
+        return -1;
+
+    pid_t pid = forkProc();
+    if (pid == 0) {
+        close(output[0]);
+        if (fchdir(cwdFd) == -1) {
+            perror("fchdir");
+            _exit(126);
+        }
+        if (dupFd2(output[1], STDOUT_FILENO) != 0)
+            _exit(126);
+        if (output[1] != STDOUT_FILENO)
+            close(output[1]);
+
+        execFromPipe(argv[0], argv);
+    }
+
+    close(output[1]);
+    if (pid < 0) {
+        close(output[0]);
+        return -1;
+    }
+
+    *stdoutFd = output[0];
+    return pid;
+}

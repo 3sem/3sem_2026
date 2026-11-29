@@ -9,6 +9,8 @@ int execFromPipe( const char* fileName, char* const* args);
 
 pid_t forkProc(void);
 
+/* Returns the child PID or -1. On success, the caller closes *stdoutFd and waits. */
+pid_t spawnCommandWithStdout(int cwdFd, char *const argv[], int *stdoutFd);
 
 
 #endif /* LINUX_CMD_H */

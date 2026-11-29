@@ -134,54 +134,36 @@ static int monitorCwd(CwdWatch *watch)
 }
 
 static int isRegularTextFile(int cwdFd, const char* fileName){
-    static const char *const supportedEncodings[] = {"us-ascii", "utf-8"};
+    static const char* const supportedEncodings[] = {"us-ascii", "utf-8"};
     const size_t encodingCount = sizeof(supportedEncodings) / sizeof(supportedEncodings[0]);
-    pid_t curPid = 0;
 
-    int pipe[2] = {0}; 
-    if(createPipe(pipe)) return -1;
+    char *const argv[] = {"file", "-b", "--mime-encoding", "--", (char *)fileName, NULL};
+    int outputFd;
+    pid_t curPid = spawnCommandWithStdout(cwdFd, argv, &outputFd);
+    if (curPid < 0){
+        return 0;
+    }
 
-    if(curPid = forkProc()){
-        close(pipe[1]);
-        
-        char encoding[ENCODING_NAME_CAPACITY];
-        int isText = 0;
-        FILE *stream = fdopen(pipe[0], "r");
-
-        if (stream != NULL) {
-            if (fgets(encoding, sizeof(encoding), stream) != NULL) {
-                encoding[strcspn(encoding, "\n")] = '\0';
-                for (size_t i = 0; i < encodingCount; ++i) {
-                    if (strcmp(encoding, supportedEncodings[i]) == 0) {
-                        isText = 1;
-                        break;
-                    }
+    char encoding[ENCODING_NAME_CAPACITY];
+    int isText = 0;
+    FILE *stream = fdopen(outputFd, "r");
+    if (stream != NULL) {
+        if (fgets(encoding, sizeof(encoding), stream) != NULL) {
+            encoding[strcspn(encoding, "\n")] = '\0';
+            for (size_t i = 0; i < encodingCount; ++i) {
+                if (strcmp(encoding, supportedEncodings[i]) == 0) {
+                    isText = 1;
+                    break;
                 }
             }
-            fclose(stream);
-        } else {
-            perror("fdopen");
-            close(pipe[0]);
         }
-
-        waitpid(curPid, NULL, 0);
+        fclose(stream);
+    } else {
+        perror("fdopen");
+        close(outputFd);
     }
-    else if(curPid == 0){
-        if (fchdir(cwdFd) == -1) {
-            perror("fchdir");
-            _exit(126);
-        }
-        
-        close(pipe[0]);
-        dup2(pipe[1], STDOUT_FILENO);
-        close(pipe[1]);
+    
+    waitpid(curPid, NULL, 0);
 
-        execlp("file", "file", "-b", "--mime-encoding", "--",
-            fileName, (char *)NULL);
-
-        perror("execlp file");
-        _exit(127);
-    }
-
-
+    return isText;
 }
