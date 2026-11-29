@@ -2,23 +2,27 @@
 
 #include "common/linuxCmd.h"
 
-#include <dirent.h>
 #include <errno.h>
-#include <fcntl.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
+#include <inttypes.h>
+
+#include <dirent.h>
+#include <fcntl.h>
 #include <sys/sendfile.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
-#include <time.h>
-#include <inttypes.h>
 
-enum { PROC_PATH_CAPACITY      = 64,
-       ENCODING_NAME_CAPACITY  = 32,
-       DIFF_LINE_CAPACITY      = 4096 };
+enum {
+    PROC_PATH_CAPACITY = 64,
+    ENCODING_NAME_CAPACITY = 32,
+    DIFF_LINE_CAPACITY = 4096
+};
+
 static const unsigned int SAMPLE_INTERVAL_SECONDS = 1;
 static const char PENDING_COPY_TEMPLATE[] = ".backup-pending-XXXXXX";
 
@@ -37,29 +41,36 @@ typedef struct {
     size_t textFileCount;
 } CwdSample;
 
-static void closeCwd(CwdWatch *watch);
 static int bindCwd(CwdWatch *watch, pid_t targetPid);
+static void closeCwd(CwdWatch *watch);
+static int monitorCwd(CwdWatch *watch);
+
+static int openCopyDirectories(CwdWatch *watch, DIR **pending);
+
+static int recordFileChange(CwdWatch *watch, int cwdFd, int pendingFd, const char *name);
+static int recordDeletedFiles(const CwdWatch *watch, int pendingFd);
+static int writeCwdSample(CwdWatch *watch, int pendingFd, size_t sampleNumber);
 static int saveInitialCopy(CwdWatch *watch, char *backupPath);
 static int copyBackupFile(int cwdFd, int backupFd, const char *name);
-static int monitorCwd(CwdWatch *watch);
-static int openCopyDirectories(CwdWatch *watch, DIR **pending);
-static int writeCwdSample(CwdWatch *watch, int pendingFd, size_t sampleNumber);
-static int recordFileChange(CwdWatch *watch, int cwdFd, int pendingFd, const char *name);
 static int finishPendingCopies(DIR *pending, int workingFd);
-static int printFileDiff(int cwdFd, const char *oldPath, const char *name, FILE *destination);
 
-static int isRegularTextFile(int cwdFd, const char* fileName);
+static int printFileDiff(int cwdFd, const char *oldPath, const char *name, FILE *destination);
+static int isRegularTextFile(int cwdFd, const char *fileName);
+
+static int writeCreatedFile(FILE *journal, int pendingFd, const char *name);
 
 int runMonitor(void *context)
 {
     const pid_t *targetPid = context;
     CwdWatch watch = {0};
+
     if (bindCwd(&watch, *targetPid) == -1)
         return -1;
 
     char backupPath[] = "backup-XXXXXX";
     int result = saveInitialCopy(&watch, backupPath);
-    if (result == 0){
+
+    if (result == 0) {
         if (realpath(backupPath, watch.backupPath) == NULL) {
             perror(backupPath);
             closeCwd(&watch);
@@ -68,6 +79,7 @@ int runMonitor(void *context)
 
         char journalPath[sizeof(backupPath) + sizeof(".log") - 1];
         snprintf(journalPath, sizeof(journalPath), "%s.log", backupPath);
+
         watch.journal = fopen(journalPath, "wxe");
         if (watch.journal == NULL) {
             perror(journalPath);
@@ -77,7 +89,7 @@ int runMonitor(void *context)
 
         result = monitorCwd(&watch);
     }
-    
+
     closeCwd(&watch);
     return result;
 }
@@ -90,7 +102,6 @@ static void closeCwd(CwdWatch *watch)
 
     if (watch->directory != NULL && closedir(watch->directory) == -1)
         perror("closedir");
-
     watch->directory = NULL;
 }
 
@@ -108,11 +119,13 @@ static int bindCwd(CwdWatch *watch, pid_t targetPid)
 
     snprintf(procPath, sizeof(procPath), "/proc/self/fd/%d", dirfd(next.directory));
     ssize_t length = readlink(procPath, next.path, sizeof(next.path));
+
     if (length == -1) {
         perror(procPath);
         closeCwd(&next);
         return -1;
     }
+
     if ((size_t)length == sizeof(next.path)) {
         fprintf(stderr, "Working directory path is too long\n");
         closeCwd(&next);
@@ -120,6 +133,7 @@ static int bindCwd(CwdWatch *watch, pid_t targetPid)
     }
 
     next.path[length] = '\0';
+
     closeCwd(watch);
     *watch = next;
     return 0;
@@ -130,14 +144,17 @@ static int readCwdSample(CwdWatch *watch, CwdSample *sample, int backupFd, int p
     int cwdFd = dirfd(watch->directory);
     sample->regularFileCount = 0;
     sample->textFileCount = 0;
+
     rewinddir(watch->directory);
 
     for (;;) {
         errno = 0;
         struct dirent *entry = readdir(watch->directory);
+
         if (entry == NULL) {
             if (errno == 0)
                 return 0;
+
             perror("readdir");
             return -1;
         }
@@ -146,13 +163,17 @@ static int readCwdSample(CwdWatch *watch, CwdSample *sample, int backupFd, int p
         if (fstatat(cwdFd, entry->d_name, &info, AT_SYMLINK_NOFOLLOW) == -1) {
             if (errno == ENOENT)
                 continue;
+
             perror(entry->d_name);
             return -1;
         }
-        if (S_ISREG(info.st_mode)){
+
+        if (S_ISREG(info.st_mode)) {
             ++sample->regularFileCount;
-            if(isRegularTextFile(cwdFd, entry->d_name)){
+
+            if (isRegularTextFile(cwdFd, entry->d_name)) {
                 ++sample->textFileCount;
+
                 if (backupFd >= 0) {
                     if (copyBackupFile(cwdFd, backupFd, entry->d_name) == -1)
                         return -1;
@@ -172,6 +193,7 @@ static int monitorCwd(CwdWatch *watch)
         return -1;
 
     int pendingFd = dirfd(pending);
+
     for (size_t sampleNumber = 1;; ++sampleNumber) {
         if (writeCwdSample(watch, pendingFd, sampleNumber) == -1 ||
             finishPendingCopies(pending, workingFd) == -1)
@@ -193,14 +215,31 @@ static int openCopyDirectories(CwdWatch *watch, DIR **pending)
                           watch->backupPath);
     if (length < 0 || (size_t)length >= sizeof(watch->workingPath))
         return -1;
+
     if (mkdir(watch->workingPath, 0700) == -1) {
         perror(watch->workingPath);
         return -1;
     }
-changed
+
     int workingFd = open(watch->workingPath, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
     if (workingFd == -1) {
         perror(watch->workingPath);
+        return -1;
+    }
+
+    CwdWatch initial = { .directory = opendir(watch->backupPath) };
+    if (initial.directory == NULL) {
+        perror(watch->backupPath);
+        close(workingFd);
+        return -1;
+    }
+
+    CwdSample sample;
+    int result = readCwdSample(&initial, &sample, workingFd, -1);
+    closedir(initial.directory);
+
+    if (result == -1) {
+        close(workingFd);
         return -1;
     }
 
@@ -210,6 +249,7 @@ changed
         close(workingFd);
         return -1;
     }
+
     *pending = opendir(watch->pendingPath);
     if (*pending == NULL) {
         perror(watch->pendingPath);
@@ -224,6 +264,7 @@ changed
 static int writeCwdSample(CwdWatch *watch, int pendingFd, size_t sampleNumber)
 {
     FILE *journal = watch->journal;
+
     if (fprintf(journal, "SAMPLE %zu %jd\n", sampleNumber, (intmax_t)time(NULL)) < 0) {
         perror("journal");
         return -1;
@@ -233,6 +274,9 @@ static int writeCwdSample(CwdWatch *watch, int pendingFd, size_t sampleNumber)
     if (readCwdSample(watch, &sample, -1, pendingFd) == -1)
         return -1;
 
+    if (recordDeletedFiles(watch, pendingFd) == -1)
+        return -1;
+
     if (fputs("END\n", journal) == EOF || fflush(journal) == EOF) {
         perror("journal");
         return -1;
@@ -240,20 +284,22 @@ static int writeCwdSample(CwdWatch *watch, int pendingFd, size_t sampleNumber)
     return 0;
 }
 
-static int isRegularTextFile(int cwdFd, const char* fileName){
-    static const char* const supportedEncodings[] = {"us-ascii", "utf-8"};
+static int isRegularTextFile(int cwdFd, const char *fileName)
+{
+    static const char *const supportedEncodings[] = {"us-ascii", "utf-8"};
     const size_t encodingCount = sizeof(supportedEncodings) / sizeof(supportedEncodings[0]);
 
     char *const argv[] = {"file", "-b", "--mime-encoding", "--", (char *)fileName, NULL};
     int outputFd;
     pid_t curPid = spawnCommandWithStdout(cwdFd, argv, &outputFd);
-    if (curPid < 0){
+    if (curPid < 0) {
         return 0;
     }
 
     char encoding[ENCODING_NAME_CAPACITY];
     int isText = 0;
     FILE *stream = fdopen(outputFd, "r");
+
     if (stream != NULL) {
         if (fgets(encoding, sizeof(encoding), stream) != NULL) {
             encoding[strcspn(encoding, "\n")] = '\0';
@@ -269,7 +315,7 @@ static int isRegularTextFile(int cwdFd, const char* fileName){
         perror("fdopen");
         close(outputFd);
     }
-    
+
     waitpid(curPid, NULL, 0);
 
     return isText;
@@ -292,6 +338,7 @@ static int saveInitialCopy(CwdWatch *watch, char *backupPath)
     CwdSample sample;
     int backupFd = dirfd(backup);
     int result = readCwdSample(watch, &sample, backupFd, -1);
+
     if (result == -1) {
         struct dirent *entry;
         while ((entry = readdir(backup)) != NULL) {
@@ -312,6 +359,8 @@ static int copyBackupFile(int cwdFd, int backupFd, const char *name)
 {
     int source = openat(cwdFd, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
     if (source == -1) {
+        if (errno == ENOENT)
+            return 1;
         perror(name);
         return -1;
     }
@@ -325,9 +374,11 @@ static int copyBackupFile(int cwdFd, int backupFd, const char *name)
 
     const size_t copyChunkSize = 64 * 1024;
     ssize_t copied;
+
     do {
         copied = sendfile(destination, source, NULL, copyChunkSize);
     } while (copied > 0 || (copied == -1 && errno == EINTR));
+
     if (copied == -1)
         perror(name);
 
@@ -345,26 +396,22 @@ static int recordFileChange(CwdWatch *watch, int cwdFd, int pendingFd, const cha
     int length = snprintf(oldPath, sizeof(oldPath), "%s/%s", watch->workingPath, name);
     if (length < 0 || (size_t)length >= sizeof(oldPath))
         return -1;
-    if (access(oldPath, F_OK) == -1) {
-        if (errno != ENOENT) {
-            perror(oldPath);
-            return -1;
-        }
-        length = snprintf(oldPath, sizeof(oldPath), "%s/%s", watch->backupPath, name);
-        if (length < 0 || (size_t)length >= sizeof(oldPath))
-            return -1;
-        if (access(oldPath, F_OK) == -1) {
-            if (errno == ENOENT)
-                return 0;
-            perror(oldPath);
-            return -1;
-        }
+
+    int isNew = access(oldPath, F_OK) == -1;
+    if (isNew && errno != ENOENT) {
+        perror(oldPath);
+        return -1;
     }
 
-    if (copyBackupFile(cwdFd, pendingFd, name) == -1)
-        return -1;
+    int copied = copyBackupFile(cwdFd, pendingFd, name);
+    if (copied != 0)
+        return copied == -1 ? -1 : 0;
 
     if (isRegularTextFile(pendingFd, name)) {
+        if (isNew) {
+            return writeCreatedFile(watch->journal, pendingFd, name);
+        }
+
         int diffResult = printFileDiff(pendingFd, oldPath, name, watch->journal);
         if (diffResult == -1)
             return -1;
@@ -379,25 +426,132 @@ static int recordFileChange(CwdWatch *watch, int cwdFd, int pendingFd, const cha
     return 0;
 }
 
-static int finishPendingCopies(DIR *pending, int workingFd)
+static int writeCreatedFile(FILE *journal, int pendingFd, const char *name)
 {
-    int pendingFd = dirfd(pending);
-    rewinddir(pending);
+    int fd = openat(pendingFd, name, O_RDONLY | O_CLOEXEC);
+    if (fd == -1) {
+        perror(name);
+        return -1;
+    }
+
+    FILE *source = fdopen(fd, "r");
+    if (source == NULL) {
+        perror("fdopen");
+        close(fd);
+        return -1;
+    }
+
+    struct stat info;
+    int result = -1;
+    if (fstat(fd, &info) == 0 &&
+        fprintf(journal, "CREATE %zu %jd\n%s\n",
+                strlen(name), (intmax_t)info.st_size, name) >= 0) {
+        char buffer[BUFSIZ];
+        size_t count;
+        while ((count = fread(buffer, 1, sizeof(buffer), source)) > 0) {
+            if (fwrite(buffer, 1, count, journal) != count)
+                break;
+        }
+        if (count == 0 && !ferror(source) && fputc('\n', journal) != EOF)
+            result = 0;
+    }
+
+    if (result == -1)
+        perror(name);
+    fclose(source);
+    return result;
+}
+
+static int recordDeletedFiles(const CwdWatch *watch, int pendingFd)
+{
+    DIR *working = opendir(watch->workingPath);
+    if (working == NULL) {
+        perror(watch->workingPath);
+        return -1;
+    }
+
+    int cwdFd = dirfd(watch->directory);
+    int result = 0;
     for (;;) {
         errno = 0;
-        struct dirent *entry = readdir(pending);
+        struct dirent *entry = readdir(working);
         if (entry == NULL) {
-            if (errno == 0)
-                return 0;
-            perror("readdir pending copies");
-            return -1;
+            if (errno != 0) {
+                perror("readdir working copy");
+                result = -1;
+            }
+            break;
         }
+
         const char *name = entry->d_name;
         if (strcmp(name, ".") == 0 || strcmp(name, "..") == 0)
             continue;
 
-        int result = workingFd >= 0 ? renameat(pendingFd, name, workingFd, name)
+        struct stat info;
+        if (fstatat(cwdFd, name, &info, AT_SYMLINK_NOFOLLOW) == 0)
+            continue;
+        if (errno != ENOENT) {
+            perror(name);
+            result = -1;
+            break;
+        }
+
+        if (mkdirat(pendingFd, name, 0700) == -1) {
+            if (errno == EEXIST)
+                continue;
+            perror(name);
+            result = -1;
+            break;
+        }
+        if (fprintf(watch->journal, "DELETE %zu\n%s\n", strlen(name), name) < 0) {
+            perror("journal");
+            result = -1;
+            break;
+        }
+    }
+
+    closedir(working);
+    return result;
+}
+
+static int finishPendingCopies(DIR *pending, int workingFd)
+{
+    int pendingFd = dirfd(pending);
+    rewinddir(pending);
+
+    for (;;) {
+        errno = 0;
+        struct dirent *entry = readdir(pending);
+
+        if (entry == NULL) {
+            if (errno == 0)
+                return 0;
+
+            perror("readdir pending copies");
+            return -1;
+        }
+
+        const char *name = entry->d_name;
+        if (strcmp(name, ".") == 0 || strcmp(name, "..") == 0)
+            continue;
+
+        struct stat info;
+        if (fstatat(pendingFd, name, &info, AT_SYMLINK_NOFOLLOW) == -1) {
+            perror(name);
+            return -1;
+        }
+
+        int result;
+        if (S_ISDIR(info.st_mode)) {
+            if (workingFd >= 0 && unlinkat(workingFd, name, 0) == -1) {
+                perror(name);
+                return -1;
+            }
+            result = unlinkat(pendingFd, name, AT_REMOVEDIR);
+        } else {
+            result = workingFd >= 0 ? renameat(pendingFd, name, workingFd, name)
                                     : unlinkat(pendingFd, name, 0);
+        }
         if (result == -1) {
             perror(name);
             return -1;
@@ -418,8 +572,10 @@ static int printFileDiff(int cwdFd, const char *oldPath, const char *name, FILE 
 
     int result = 0;
     FILE *output = fdopen(outputFd, "r");
+
     if (output != NULL) {
         char line[DIFF_LINE_CAPACITY];
+
         while (fgets(line, sizeof(line), output) != NULL) {
             if (fputs(line, destination) == EOF) {
                 perror("journal");
@@ -427,10 +583,12 @@ static int printFileDiff(int cwdFd, const char *oldPath, const char *name, FILE 
                 break;
             }
         }
+
         if (ferror(output)) {
             perror("read diff output");
             result = -1;
         }
+
         fclose(output);
     } else {
         perror("fdopen");
