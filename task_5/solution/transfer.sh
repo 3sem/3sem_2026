@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [[ $# -lt 2 || $1 != signal && $1 != SIGNAL ]]; then
-    echo "Usage: $0 signal <--send|--read> [file_size] [--no-prepare] [--no-check]" >&2
+    echo "Usage: $0 signal <--send|--read> [size in bytes or K/M/G] [--no-prepare] [--no-check]" >&2
     exit 1
 fi
 
@@ -24,7 +24,7 @@ for argument in "$@"; do
         --no-prepare) prepare=0 ;;
         --no-check) check=0 ;;
         *)
-            if [[ $mode != --send || -n $file_size || ! $argument =~ ^[0-9]+$ ]]; then
+            if [[ $mode != --send || -n $file_size || ! $argument =~ ^[0-9] ]]; then
                 echo "Invalid size or option: $argument" >&2
                 exit 1
             fi

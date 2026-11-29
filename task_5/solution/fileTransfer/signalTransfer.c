@@ -26,16 +26,18 @@ int sendFile(const char* inputFileName, size_t chunkSize){
     }
 
     struct sockaddr_un addr = { .sun_family = AF_UNIX };
-    memcpy(addr.sun_path, SIGNAL_SOCKET_PATH, sizeof(SIGNAL_SOCKET_PATH));
+    memcpy(addr.sun_path + 1, SIGNAL_SOCKET_PATH, sizeof(SIGNAL_SOCKET_PATH) - 1);
+    socklen_t addr_len = offsetof(struct sockaddr_un, sun_path) + sizeof(SIGNAL_SOCKET_PATH);
 
-    if (connect(sock_fd, (const struct sockaddr *)&addr, sizeof(addr)) == -1) {
+    sigPrepare();
+    if (connect(sock_fd, (const struct sockaddr *)&addr,  addr_len) == -1) {
         perror("connect");
         close(sock_fd);
         return -1;
     }
 
     puts("Connected to receiver");
-    close(sock_fd);
+    
 
     FileBuffer buffer = {0};
     if(readFileBuffer(inputFileName, &buffer) == -1) return -1;
@@ -45,7 +47,10 @@ int sendFile(const char* inputFileName, size_t chunkSize){
 
     freeFileBuffer(&buffer);
 
-    printf("file successfully sent\n");
+    close(sock_fd);
+
+    if (result == 0)
+        printf("file successfully sent\n");
     return result;
 }
 
@@ -61,29 +66,30 @@ int receiveFile(const char* outputFileName, size_t chunkSize)
     }
 
     struct sockaddr_un addr = { .sun_family = AF_UNIX };
-    memcpy(addr.sun_path, SIGNAL_SOCKET_PATH, sizeof(SIGNAL_SOCKET_PATH));
+    memcpy(addr.sun_path + 1, SIGNAL_SOCKET_PATH, sizeof(SIGNAL_SOCKET_PATH) - 1);
+    socklen_t addr_len = offsetof(struct sockaddr_un, sun_path) + sizeof(SIGNAL_SOCKET_PATH);
 
-    if (bind(sock_fd, (const struct sockaddr *)&addr, sizeof(addr)) == -1) {
+    if (bind(sock_fd, (const struct sockaddr *)&addr, addr_len) == -1) {
         perror("bind");
         close(sock_fd);
         return -1;
     }
 
+    sigPrepare();
     if (listen(sock_fd, 1) == -1) {
         perror("listen");
         close(sock_fd);
-        unlink(addr.sun_path);
         return -1;
     }
 
     printf("Waiting for sender!\n");
     fflush(stdout);
     
+
     int conn_fd = accept(sock_fd, NULL, NULL);
     if (conn_fd == -1) {
         perror("accept");
         close(sock_fd);
-        unlink(addr.sun_path);
         return -1;
     }
     printf("sender connected !\n");
@@ -95,11 +101,15 @@ int receiveFile(const char* outputFileName, size_t chunkSize)
     int result = sigRead(senderPid, &buffer);
     if(result == 0){
         result = writeFileBuffer(outputFileName, &buffer);
+        if (sigConfirmWrite(senderPid, result) == -1)
+            result = -1;
     }
 
+    freeFileBuffer(&buffer);
 
+    close(conn_fd);
     close(sock_fd);
-    return -1;
+    return result;
 }
 
 static pid_t getPeerPid(int fd)

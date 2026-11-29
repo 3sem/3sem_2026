@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [[ $# -lt 2 || $# -gt 3 || $1 != signal && $1 != SIGNAL ]]; then
-    echo "Usage: $0 signal <--send|--read> [size_in_bytes]" >&2
+    echo "Usage: $0 signal <--send|--read> [size in bytes or K/M/G]" >&2
     exit 1
 fi
 

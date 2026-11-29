@@ -21,5 +21,8 @@ add_executable(ipcTransfer
     ../../common/ipc/signal.c
 )
 target_compile_features(ipcTransfer PRIVATE c_std_11)
-target_include_directories(ipcTransfer PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../..")
+target_include_directories(ipcTransfer PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/../.."
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../common"
+)
 target_compile_definitions(ipcTransfer PRIVATE SIGNAL_SOCKET_PATH="${signal_socket_path}")
