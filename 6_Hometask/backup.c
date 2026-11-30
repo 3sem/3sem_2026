@@ -17,9 +17,10 @@
 #include "consts.h"
 #include "fileFuncs.h"
 
-#define PREVIOUS_DIR "previous"
-#define NEXT_DIR "next"
-#define SAMPLES_DIR "samples"
+static const char *const PREVIOUS_DIR = "previous";
+static const char *const NEXT_DIR = "next";
+static const char *const SAMPLES_DIR = "samples";
+static const char *const INITIAL_DIR = "initial";
 
 static errorCode_t backupDir(const char *source, const char *destination);
 
@@ -79,14 +80,17 @@ static errorCode_t backupDir(const char *source, const char *destination) {
     return error;
 }
 
-bool directoryContains(const char *directory, const char *path) {
-    size_t length = strlen(directory);
-    return !strcmp(directory, "/") ||
-           (!strncmp(path, directory, length) &&
-            (path[length] == '/' || path[length] == '\0'));
+static errorCode_t backupSubdir(const char *srcDir, const char *backupPath,
+                                const char *subDirName) {
+    char backupSubdirPath[PATH_MAX];
+    errorCode_t error = expandPath(backupSubdirPath, backupPath, subDirName);
+    if (error != errSUCCESS) {
+        return error;
+    }
+    return backupDir(srcDir, backupSubdirPath);
 }
 
-errorCode_t initBackup(const char *sourceDir, const char *backupPath, char *absolutePath) {
+errorCode_t initBackup(const char *srcDir, const char *backupPath, char *absolutePath) {
     errorCode_t error = makeDirectory(backupPath);
     if (error != errSUCCESS) {
         return error;
@@ -96,38 +100,34 @@ errorCode_t initBackup(const char *sourceDir, const char *backupPath, char *abso
         rmdir(backupPath);
         return errREALPATH;
     }
-    if (directoryContains(sourceDir, absolutePath)) {
+    if (directoryContains(srcDir, absolutePath)) {
         fprintf(stderr, "Backup must be outside the monitored directory\n");
         rmdir(backupPath);
         return errBACKUP_LOCATION;
     }
 
-    char path[PATH_MAX], initial[PATH_MAX];
-    if (expandPath(path, absolutePath, SAMPLES_DIR) != errSUCCESS ||
-        expandPath(initial, absolutePath, "initial") != errSUCCESS) {
-        return errLONG_PATH;
+    char samplesPath[PATH_MAX];
+    error = expandPath(samplesPath, absolutePath, SAMPLES_DIR);
+    if (error != errSUCCESS) {
+        return error;
     }
-
     error = makeDirectory(path);
     if (error != errSUCCESS) {
         return error;
     }
-    error = backupDir(sourceDir, initial);
+
+    error = backupSubdir(srcDir, absolutePath, INITIAL_DIR);
     if (error != errSUCCESS) {
         return error;
     }
-    error = expandPath(path, absolutePath, PREVIOUS_DIR);
-    if (error != errSUCCESS) {
-        return error;
-    }
-    return backupDir(initial, path);
+    return backupSubdir(initial, absolutePath, PREVIOUS_DIR);
 }
 
 static errorCode_t samplePath(char *path, const char *backupPath, unsigned long number,
                               const char *extension) {
     const int sampleNumberWidth = 6;
-    int length = snprintf(path, PATH_MAX, "%s/" SAMPLES_DIR "/%0*lu.%s",
-                          backupPath, sampleNumberWidth, number, extension);
+    int length = snprintf(path, PATH_MAX, "%s/%s/%0*lu.%s",
+                          backupPath, SAMPLES_DIR, sampleNumberWidth, number, extension);
     if (length < 0 || length >= PATH_MAX) {
         fprintf(stderr, "Sample path is too long: %s\n", backupPath);
         return errLONG_PATH;
@@ -250,7 +250,7 @@ static errorCode_t replacePrevious(const char *previous, const char *next, const
     return errSUCCESS;
 }
 
-errorCode_t saveSample(const char *sourceDir, const char *backupPath, unsigned long number) {
+errorCode_t saveSample(const char *srcDir, const char *backupPath, unsigned long number) {
     const int removeTreeFdLimit = 16;
     char previous[PATH_MAX], next[PATH_MAX], old[PATH_MAX];
     char diff[PATH_MAX], time[PATH_MAX];
@@ -262,7 +262,7 @@ errorCode_t saveSample(const char *sourceDir, const char *backupPath, unsigned l
         return errLONG_PATH;
     }
 
-    errorCode_t error = backupDir(sourceDir, next);
+    errorCode_t error = backupDir(srcDir, next);
     if (error == errSUCCESS) {
         error = saveDiff(backupPath, diff);
     }

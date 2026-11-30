@@ -3,10 +3,18 @@
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
 #include "fileFuncs.h"
+
+bool directoryContains(const char *directory, const char *path) {
+    size_t length = strlen(directory);
+    return !strcmp(directory, "/") ||
+           (!strncmp(path, directory, length) &&
+            (path[length] == '/' || path[length] == '\0'));
+}
 
 errorCode_t expandPath(char *path, const char *directory, const char *name) {
     int length = snprintf(path, PATH_MAX, "%s/%s", directory, name);
@@ -91,6 +99,7 @@ errorCode_t getProcessWorkingDir(long pid, char *path) {
 
     char cwd[PATH_MAX];
     ssize_t length = readlink(link, cwd, sizeof(cwd));
+
     if (length == -1) {
         perror(link);
         return errREADLINK;
@@ -99,6 +108,7 @@ errorCode_t getProcessWorkingDir(long pid, char *path) {
         fprintf(stderr, "Working directory path is too long\n");
         return errLONG_PATH;
     }
+
     cwd[length] = '\0';
     if (!realpath(cwd, path)) {
         perror(cwd);

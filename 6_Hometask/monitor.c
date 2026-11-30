@@ -77,13 +77,13 @@ static bool takeSample(Monitor *monitor) {
     return true;
 }
 
-static int monitorLoop(Monitor *monitor, int commandFd, int signalFd, bool background) {
+static int monitorLoop(Monitor *monitor, int commandFd, int signalFd, bool isDaemonMode) {
     enum { COMMANDS, TIMER, SIGNALS, TERMINAL, FD_COUNT };
     struct pollfd fds[FD_COUNT] = {
         [COMMANDS] = {.fd = commandFd, .events = POLLIN},
         [TIMER] = {.fd = monitor->timerFd, .events = POLLIN},
         [SIGNALS] = {.fd = signalFd, .events = POLLIN},
-        [TERMINAL] = {.fd = background ? -1 : STDIN_FILENO, .events = POLLIN},
+        [TERMINAL] = {.fd = isDaemonMode ? -1 : STDIN_FILENO, .events = POLLIN},
     };
     CommandBuffer commands = {0};
     CommandBuffer terminal = {0};
@@ -114,7 +114,7 @@ static int monitorLoop(Monitor *monitor, int commandFd, int signalFd, bool backg
     return EXIT_SUCCESS;
 }
 
-static int startMonitor(Monitor *monitor, bool background) {
+static int startMonitor(Monitor *monitor, bool isDaemonMode) {
     char fifoPath[PATH_MAX];
     if (expandPath(fifoPath, monitor->backupPath, "control.fifo") != errSUCCESS) {
         return EXIT_FAILURE;
@@ -143,7 +143,7 @@ static int startMonitor(Monitor *monitor, bool background) {
     } else if (setSamplingPeriod(monitor->timerFd, DEFAULT_PERIOD_MS)) {
         printf("Monitoring PID %ld\n%s\n", monitor->pid, COMMAND_HELP);
         fflush(stdout);
-        result = monitorLoop(monitor, commandFd, signalFd, background);
+        result = monitorLoop(monitor, commandFd, signalFd, isDaemonMode);
     }
 
     if (commandFd >= 0) {
@@ -183,16 +183,19 @@ static bool detachDaemon(const char *backupPath) {
     return true;
 }
 
-int runMonitor(long pid, const char *backupPath, bool background) {
+int runMonitor(long pid, const char *backupPath, bool isDaemonMode) {
     const mode_t privateUmask = 0077;
     Monitor monitor = {.pid = pid, .running = true};
-    char source[PATH_MAX];
+    char processWorkingDir[PATH_MAX];
     umask(privateUmask);
-    if (getProcessWorkingDir(pid, source) != errSUCCESS ||
-        initBackup(source, backupPath, monitor.backupPath) != errSUCCESS ||
+
+    if (getProcessWorkingDir(pid, processWorkingDir) != errSUCCESS ||
+        initBackup(processWorkingDir, backupPath, monitor.backupPath) != errSUCCESS ||
         saveProcessStat(pid, monitor.backupPath) != errSUCCESS ||
-        (background && !detachDaemon(monitor.backupPath))) {
+        (isDaemonMode && !detachDaemon(monitor.backupPath))) {
+
         return EXIT_FAILURE;
     }
-    return startMonitor(&monitor, background);
+
+    return startMonitor(&monitor, isDaemonMode);
 }

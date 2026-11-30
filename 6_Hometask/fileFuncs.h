@@ -1,8 +1,11 @@
 #ifndef FILE_FUNCS_H
 #define FILE_FUNCS_H
 
+#include <stdbool.h>
+
 #include "consts.h"
 
+bool directoryContains(const char *directory, const char *path);
 errorCode_t expandPath(char *path, const char *directory, const char *name);
 errorCode_t makeDirectory(const char *path);
 errorCode_t cpFile(const char *source, const char *destination);
