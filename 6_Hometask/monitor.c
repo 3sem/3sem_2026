@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 
+#include <assert.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
@@ -18,6 +19,9 @@
 #include "fileFuncs.h"
 
 static bool getSourceDirectory(const Monitor *monitor, long pid, char *path) {
+    assert(monitor);
+    assert(path);
+
     if (getProcessWorkingDir(pid, path) != errSUCCESS) {
         return false;
     }
@@ -30,6 +34,8 @@ static bool getSourceDirectory(const Monitor *monitor, long pid, char *path) {
 }
 
 bool setMonitoredPid(Monitor *monitor, long pid) {
+    assert(monitor);
+
     char path[PATH_MAX];
     if (!getSourceDirectory(monitor, pid, path) ||
         saveProcessStat(pid, monitor->backupPath) != errSUCCESS) {
@@ -56,6 +62,8 @@ bool setSamplingPeriod(int timerFd, long milliseconds) {
 }
 
 static bool takeSample(Monitor *monitor) {
+    assert(monitor);
+
     const long noPid = 0;
     uint64_t ticks;
     if (read(monitor->timerFd, &ticks, sizeof(ticks)) != (ssize_t)sizeof(ticks) ||
@@ -78,6 +86,8 @@ static bool takeSample(Monitor *monitor) {
 }
 
 static int monitorLoop(Monitor *monitor, int commandFd, int signalFd, bool isDaemonMode) {
+    assert(monitor);
+
     enum { COMMANDS, TIMER, SIGNALS, TERMINAL, FD_COUNT };
     struct pollfd fds[FD_COUNT] = {
         [COMMANDS] = {.fd = commandFd, .events = POLLIN},
@@ -115,6 +125,8 @@ static int monitorLoop(Monitor *monitor, int commandFd, int signalFd, bool isDae
 }
 
 static int startMonitor(Monitor *monitor, bool isDaemonMode) {
+    assert(monitor);
+
     char fifoPath[PATH_MAX];
     if (expandPath(fifoPath, monitor->backupPath, "control.fifo") != errSUCCESS) {
         return EXIT_FAILURE;
@@ -160,6 +172,8 @@ static int startMonitor(Monitor *monitor, bool isDaemonMode) {
 }
 
 static bool detachDaemon(const char *backupPath) {
+    assert(backupPath);
+
     char logPath[PATH_MAX];
     if (expandPath(logPath, backupPath, "monitor.log") != errSUCCESS) {
         return false;
@@ -184,6 +198,8 @@ static bool detachDaemon(const char *backupPath) {
 }
 
 int runMonitor(long pid, const char *backupPath, bool isDaemonMode) {
+    assert(backupPath);
+
     const mode_t privateUmask = 0077;
     Monitor monitor = {.pid = pid, .running = true};
     char processWorkingDir[PATH_MAX];

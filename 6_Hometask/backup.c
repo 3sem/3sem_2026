@@ -26,6 +26,9 @@ static const char *const INITIAL_DIR = "initial";
 static errorCode_t backupDir(const char *source, const char *destination);
 
 static errorCode_t backupEntry(const char *source, const char *destination) {
+    assert(source);
+    assert(destination);
+
     struct stat info;
     if (lstat(source, &info) == -1) {
         perror(source);
@@ -41,6 +44,9 @@ static errorCode_t backupEntry(const char *source, const char *destination) {
 }
 
 static errorCode_t backupDir(const char *source, const char *destination) {
+    assert(source);
+    assert(destination);
+
     DIR *dir = opendir(source);
     if (!dir) {
         perror(source);
@@ -83,6 +89,10 @@ static errorCode_t backupDir(const char *source, const char *destination) {
 
 static errorCode_t backupSubdir(const char *srcDir, const char *backupPath,
                                 const char *subDirName) {
+    assert(srcDir);
+    assert(backupPath);
+    assert(subDirName);
+
     char backupSubdirPath[PATH_MAX];
     errorCode_t error = expandPath(backupSubdirPath, backupPath, subDirName);
     if (error != errSUCCESS) {
@@ -92,6 +102,8 @@ static errorCode_t backupSubdir(const char *srcDir, const char *backupPath,
 }
 
 static errorCode_t backupPrevious(const char *backupPath) {
+    assert(backupPath);
+
     char initial[PATH_MAX];
     errorCode_t error = expandPath(initial, backupPath, INITIAL_DIR);
     if (error != errSUCCESS) {
@@ -114,6 +126,10 @@ errorCode_t makeSamplesDir (const char *backupPath) {
 }
 
 errorCode_t initBackup(const char *srcDir, const char *backupPath, char *absBackupPath) {
+    assert(srcDir);
+    assert(backupPath);
+    assert(absBackupPath);
+
     errorCode_t error = makeDirectory(backupPath);
     if (error != errSUCCESS) {
         return error;
@@ -143,6 +159,10 @@ errorCode_t initBackup(const char *srcDir, const char *backupPath, char *absBack
 
 static errorCode_t samplePath(char *path, const char *backupPath, unsigned long number,
                               const char *extension) {
+    assert(path);
+    assert(backupPath);
+    assert(extension);
+
     const int sampleNumberWidth = 6;
     int length = snprintf(path, PATH_MAX, "%s/%s/%0*lu.%s",
                           backupPath, SAMPLES_DIR, sampleNumberWidth, number, extension);
@@ -155,6 +175,10 @@ static errorCode_t samplePath(char *path, const char *backupPath, unsigned long 
 
 static int removeEntry(const char *path, const struct stat *info,
                        int type, struct FTW *position) {
+    assert(path);
+    assert(info);
+    assert(position);
+
     (void)info;
     (void)type;
     (void)position;
@@ -162,6 +186,9 @@ static int removeEntry(const char *path, const struct stat *info,
 }
 
 static errorCode_t saveDiff(const char *backupPath, const char *path) {
+    assert(backupPath);
+    assert(path);
+
     enum {
         DIFF_CHANGED = 1,
         CHILD_DUP2_FAILED = 126,
@@ -229,6 +256,8 @@ static errorCode_t saveDiff(const char *backupPath, const char *path) {
 }
 
 static errorCode_t saveTime(const char *path) {
+    assert(path);
+
     struct timespec now;
     if (clock_gettime(CLOCK_REALTIME, &now) == -1) {
         perror("clock_gettime");
@@ -254,6 +283,10 @@ static errorCode_t saveTime(const char *path) {
 }
 
 static errorCode_t replacePrevious(const char *previous, const char *next, const char *old) {
+    assert(previous);
+    assert(next);
+    assert(old);
+
     if (rename(previous, old) == -1) {
         perror(previous);
         return errRENAME;
@@ -269,6 +302,9 @@ static errorCode_t replacePrevious(const char *previous, const char *next, const
 }
 
 errorCode_t saveSample(const char *srcDir, const char *backupPath, unsigned long number) {
+    assert(srcDir);
+    assert(backupPath);
+
     const int removeTreeFdLimit = 16;
     char previous[PATH_MAX], next[PATH_MAX], old[PATH_MAX];
     char diff[PATH_MAX], time[PATH_MAX];
@@ -305,6 +341,8 @@ errorCode_t saveSample(const char *srcDir, const char *backupPath, unsigned long
 }
 
 errorCode_t printSample(const char *backupPath, unsigned long number) {
+    assert(backupPath);
+
     char time[PATH_MAX], diff[PATH_MAX];
     if (samplePath(time, backupPath, number, "time") != errSUCCESS ||
         samplePath(diff, backupPath, number, "diff") != errSUCCESS) {

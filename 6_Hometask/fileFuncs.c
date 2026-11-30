@@ -1,5 +1,6 @@
 #define _XOPEN_SOURCE 700
 
+#include <assert.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,6 +11,9 @@
 #include "fileFuncs.h"
 
 bool directoryContains(const char *directory, const char *path) {
+    assert(directory);
+    assert(path);
+
     size_t length = strlen(directory);
     return !strcmp(directory, "/") ||
            (!strncmp(path, directory, length) &&
@@ -17,6 +21,10 @@ bool directoryContains(const char *directory, const char *path) {
 }
 
 errorCode_t expandPath(char *path, const char *directory, const char *name) {
+    assert(path);
+    assert(directory);
+    assert(name);
+
     int length = snprintf(path, PATH_MAX, "%s/%s", directory, name);
     if (length < 0 || length >= PATH_MAX) {
         fprintf(stderr, "Cannot build path: %s/%s\n", directory, name);
@@ -26,6 +34,8 @@ errorCode_t expandPath(char *path, const char *directory, const char *name) {
 }
 
 errorCode_t makeDirectory(const char *path) {
+    assert(path);
+
     const mode_t privateDirMode = 0700;
     if (mkdir(path, privateDirMode) == -1) {
         perror(path);
@@ -35,6 +45,9 @@ errorCode_t makeDirectory(const char *path) {
 }
 
 static FILE *openFile(const char *path, const char *mode) {
+    assert(path);
+    assert(mode);
+
     FILE *file = fopen(path, mode);
     if (!file) {
         perror(path);
@@ -43,6 +56,9 @@ static FILE *openFile(const char *path, const char *mode) {
 }
 
 static errorCode_t copyStream(FILE *source, FILE *destination) {
+    assert(source);
+    assert(destination);
+
     enum { FILE_BUFFER_SIZE = 8192 };
     char buffer[FILE_BUFFER_SIZE];
     size_t size;
@@ -60,6 +76,9 @@ static errorCode_t copyStream(FILE *source, FILE *destination) {
 }
 
 static errorCode_t closeFile(FILE *file, const char *path, errorCode_t error) {
+    assert(file);
+    assert(path);
+
     if (fclose(file) == EOF) {
         perror(path);
         if (error == errSUCCESS) {
@@ -70,6 +89,9 @@ static errorCode_t closeFile(FILE *file, const char *path, errorCode_t error) {
 }
 
 errorCode_t cpFile(const char *source, const char *destination) {
+    assert(source);
+    assert(destination);
+
     FILE *input = openFile(source, "rb");
     if (!input) {
         return errOPEN;
@@ -85,6 +107,8 @@ errorCode_t cpFile(const char *source, const char *destination) {
 }
 
 errorCode_t printFile(const char *path) {
+    assert(path);
+
     FILE *file = openFile(path, "rb");
     if (!file) {
         return errOPEN;
@@ -94,6 +118,8 @@ errorCode_t printFile(const char *path) {
 }
 
 errorCode_t getProcessWorkingDir(long pid, char *path) {
+    assert(path);
+
     char link[PATH_MAX];
     snprintf(link, sizeof(link), "/proc/%ld/cwd", pid);
 
@@ -118,6 +144,8 @@ errorCode_t getProcessWorkingDir(long pid, char *path) {
 }
 
 errorCode_t saveProcessStat(long pid, const char *backupPath) {
+    assert(backupPath);
+
     char source[PATH_MAX], destination[PATH_MAX];
     snprintf(source, sizeof(source), "/proc/%ld/stat", pid);
     errorCode_t error = expandPath(destination, backupPath, "process.stat");

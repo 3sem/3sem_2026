@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 
+#include <assert.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -9,6 +10,8 @@
 #include "monitor.h"
 
 int main(int argc, char **argv) {
+    assert(argv);
+
     bool isDaemonMode = false;
     int option = getopt(argc, argv, "di");
     if (option == 'd' || option == 'i') {

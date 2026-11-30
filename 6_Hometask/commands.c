@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 
+#include <assert.h>
 #include <errno.h>
 #include <limits.h>
 #include <stdio.h>
@@ -13,9 +14,8 @@
 const char COMMAND_HELP[] = "Commands: diff | history K [AGO] | period MS | pid PID | stop";
 
 bool parseNumber(const char *text, long minimum, long *value) {
-    if (!text) {
-        return false;
-    }
+    assert(text);
+    assert(value);
 
     const int decimalBase = 10;
     char *end;
@@ -31,6 +31,8 @@ bool parseNumber(const char *text, long minimum, long *value) {
 }
 
 static void printHistory(const Monitor *monitor, unsigned long count, unsigned long ago) {
+    assert(monitor);
+
     if (ago >= monitor->sampleNumber) {
         puts("No samples in that range");
         return;
@@ -48,6 +50,9 @@ static void printHistory(const Monitor *monitor, unsigned long count, unsigned l
 }
 
 static void handleCommand(Monitor *monitor, char *line) {
+    assert(monitor);
+    assert(line);
+
     const char *spaces = " \t\r";
     char *name = strtok(line, spaces);
     if (!name) {
@@ -57,7 +62,7 @@ static void handleCommand(Monitor *monitor, char *line) {
     char *arg = strtok(NULL, spaces);
     char *offset = strtok(NULL, spaces);
     long value;
-    bool validValue = parseNumber(arg, 1, &value);
+    bool validValue = arg && parseNumber(arg, 1, &value);
     long ago = 0;
 
     if (!strcmp(name, "stop") && !arg) {
@@ -83,6 +88,9 @@ static void handleCommand(Monitor *monitor, char *line) {
 }
 
 ssize_t readCommands(Monitor *monitor, int fd, CommandBuffer *input) {
+    assert(monitor);
+    assert(input);
+
     char buffer[COMMAND_LINE_SIZE];
     ssize_t size = read(fd, buffer, sizeof(buffer));
     for (ssize_t i = 0; i < size && monitor->running; ++i) {
