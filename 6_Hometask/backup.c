@@ -1,5 +1,6 @@
 #define _XOPEN_SOURCE 700
 
+#include <assert.h>
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -90,37 +91,54 @@ static errorCode_t backupSubdir(const char *srcDir, const char *backupPath,
     return backupDir(srcDir, backupSubdirPath);
 }
 
-errorCode_t initBackup(const char *srcDir, const char *backupPath, char *absolutePath) {
+static errorCode_t backupPrevious(const char *backupPath) {
+    char initial[PATH_MAX];
+    errorCode_t error = expandPath(initial, backupPath, INITIAL_DIR);
+    if (error != errSUCCESS) {
+        return error;
+    }
+
+    return backupSubdir(initial, backupPath, PREVIOUS_DIR);
+}
+
+errorCode_t makeSamplesDir (const char *backupPath) {
+    assert(backupPath);
+
+    char samplesPath[PATH_MAX];
+    errorCode_t error = expandPath(samplesPath, backupPath, SAMPLES_DIR);
+    if (error != errSUCCESS) {
+        return error;
+    }
+
+    return makeDirectory(samplesPath);
+}
+
+errorCode_t initBackup(const char *srcDir, const char *backupPath, char *absBackupPath) {
     errorCode_t error = makeDirectory(backupPath);
     if (error != errSUCCESS) {
         return error;
     }
-    if (!realpath(backupPath, absolutePath)) {
+    if (!realpath(backupPath, absBackupPath)) {
         perror(backupPath);
         rmdir(backupPath);
         return errREALPATH;
     }
-    if (directoryContains(srcDir, absolutePath)) {
+    if (directoryContains(srcDir, absBackupPath)) {
         fprintf(stderr, "Backup must be outside the monitored directory\n");
         rmdir(backupPath);
         return errBACKUP_LOCATION;
     }
 
-    char samplesPath[PATH_MAX];
-    error = expandPath(samplesPath, absolutePath, SAMPLES_DIR);
-    if (error != errSUCCESS) {
-        return error;
-    }
-    error = makeDirectory(path);
+    error = makeSamplesDir(absBackupPath);
     if (error != errSUCCESS) {
         return error;
     }
 
-    error = backupSubdir(srcDir, absolutePath, INITIAL_DIR);
+    error = backupSubdir(srcDir, absBackupPath, INITIAL_DIR);
     if (error != errSUCCESS) {
         return error;
     }
-    return backupSubdir(initial, absolutePath, PREVIOUS_DIR);
+    return backupPrevious(absBackupPath);
 }
 
 static errorCode_t samplePath(char *path, const char *backupPath, unsigned long number,
