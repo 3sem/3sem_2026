@@ -1,8 +1,11 @@
 CC = gcc
 CFLAGS = -std=c11 -Wall -Wextra -g
 
-monitor: main.c fileFuncs.c backup.c fileFuncs.h backup.h consts.h
-	$(CC) $(CFLAGS) main.c fileFuncs.c backup.c -o monitor
+SOURCES = main.c monitor.c commands.c backup.c fileFuncs.c
+HEADERS = monitor.h commands.h backup.h fileFuncs.h consts.h
+
+monitor: $(SOURCES) $(HEADERS)
+	$(CC) $(CFLAGS) $(SOURCES) -o $@
 
 clean:
 	rm -f monitor

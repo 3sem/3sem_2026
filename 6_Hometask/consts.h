@@ -1,14 +1,14 @@
 #ifndef CONSTS_H
 #define CONSTS_H
 
-#include <stddef.h>
+#include <sys/types.h>
 
 typedef enum errorCode_t {
     errSUCCESS = 0,
-    errEXIT_FAILURE = 1,
-    errLONG_PATH = 2,
-    errREADDIR = 3,
-    errCLOSEDIR = 4,
+    errEXIT_FAILURE,
+    errLONG_PATH,
+    errREADDIR,
+    errCLOSEDIR,
     errOPEN,
     errREAD,
     errWRITE,
@@ -27,10 +27,14 @@ typedef enum errorCode_t {
     errPATCH,
     errSTAT,
     errUNLINK,
+    errRENAME,
+    errTIME,
+    errREALPATH,
+    errBACKUP_LOCATION,
 } errorCode_t;
 
-static const size_t FILE_CP_BUFFER_SIZE = 8192;
-
+static const long DEFAULT_PERIOD_MS = 1000;
+static const long NS_PER_MILLISECOND = 1000000L;
+static const mode_t PRIVATE_FILE_MODE = 0600;
 
 #endif
-

@@ -1,35 +1,25 @@
 #define _POSIX_C_SOURCE 200809L
 
-#include <errno.h>
-#include <limits.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <unistd.h>
 
-#include "consts.h"
-#include "fileFuncs.h"
-#include "backup.h"
+#include "commands.h"
+#include "monitor.h"
 
 int main(int argc, char **argv) {
-    if (argc != 3) {
-        fprintf(stderr, "Usage: %s <PID> <backup-directory>\n", argv[0]);
-        return EXIT_FAILURE;
+    bool isDaemonMode = false;
+    int option = getopt(argc, argv, "di");
+    if (option == 'd' || option == 'i') {
+        isDaemonMode = option == 'd';
+        option = getopt(argc, argv, "di");
     }
 
-    char *endptr = NULL;
-    errno = 0;
-    long pid = strtol(argv[1], &endptr, 10);
-    if (errno == ERANGE || endptr == argv[1] || *endptr != '\0' ||
-        pid <= 0 || pid > INT_MAX) {
-        fprintf(stderr, "Invalid PID: %s\n", argv[1]);
+    long pid;
+    if (option != -1 || argc - optind != 2 || !parseNumber(argv[optind], 1, &pid)) {
+        fprintf(stderr, "Usage: %s [-i|-d] <pid> <new_backup_dir>\n", argv[0]);
         return EXIT_FAILURE;
     }
-
-    char cwd[PATH_MAX] = {};
-    errorCode_t error = getProcessWorkingDir(pid, cwd);
-    if (error != errSUCCESS) {
-        return EXIT_FAILURE;
-    }
-
-    error = initBackup(cwd, argv[2]);
-    return error == errSUCCESS ? EXIT_SUCCESS : EXIT_FAILURE;
+    return runMonitor(pid, argv[optind + 1], isDaemonMode);
 }

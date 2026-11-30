@@ -1,263 +1,305 @@
-#define _POSIX_C_SOURCE 200809L
+#define _XOPEN_SOURCE 700
 
-#include <assert.h>
 #include <dirent.h>
 #include <errno.h>
+#include <fcntl.h>
+#include <ftw.h>
 #include <limits.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "backup.h"
 #include "consts.h"
 #include "fileFuncs.h"
 
-errorCode_t backupFile(const char *srcPath, const char *dstPath) {
-    assert(srcPath);
-    assert(dstPath);
+#define PREVIOUS_DIR "previous"
+#define NEXT_DIR "next"
+#define SAMPLES_DIR "samples"
 
-    struct stat info = {0};
-    if (lstat(srcPath, &info) == -1) {
-        perror(srcPath);
+static errorCode_t backupDir(const char *source, const char *destination);
+
+static errorCode_t backupEntry(const char *source, const char *destination) {
+    struct stat info;
+    if (lstat(source, &info) == -1) {
+        perror(source);
         return errLSTAT;
     }
-
     if (S_ISDIR(info.st_mode)) {
-        return backupDir(srcPath, dstPath);
-    } else if (S_ISREG(info.st_mode)) {
-        return cpFile(srcPath, dstPath);
+        return backupDir(source, destination);
     }
-
+    if (S_ISREG(info.st_mode)) {
+        return cpFile(source, destination);
+    }
     return errSUCCESS;
 }
 
-errorCode_t expandPath(char *path, const char *dirPath, const char *dirEntryName) {
-    assert(dirEntryName);
-    assert(dirPath);
-    assert(path);
-
-    int numOfPrinted = snprintf(path, PATH_MAX, "%s/%s", dirPath, dirEntryName);
-    if (numOfPrinted < 0) {
-        perror("snprintf");
-        return errFORMAT;
-    }
-    if ((size_t)numOfPrinted >= PATH_MAX) {
-        fprintf(stderr, "path too long: %s/%s\n", dirPath, dirEntryName);
-        return errLONG_PATH;
-    }
-
-    return errSUCCESS;
-}
-
-errorCode_t backupDir(const char *srcPath, const char *dstPath) {
-    assert(srcPath);
-    assert(dstPath);
-
-    DIR *srcDir = opendir(srcPath);
-    if (!srcDir) {
-        perror(srcPath);
+static errorCode_t backupDir(const char *source, const char *destination) {
+    DIR *dir = opendir(source);
+    if (!dir) {
+        perror(source);
         return errOPENDIR;
     }
 
-    if (mkdir(dstPath, 0700) == -1) {
-        perror(dstPath);
-        if (closedir(srcDir) == -1) {
-            perror("closedir");
-        }
-        return errMKDIR;
-    }
-
-    errorCode_t result = errSUCCESS;
-
-    for (;;) {
+    errorCode_t error = makeDirectory(destination);
+    while (error == errSUCCESS) {
         errno = 0;
-        struct dirent *entry = readdir(srcDir);
+        struct dirent *entry = readdir(dir);
         if (!entry) {
-            if (errno != 0) {
-                perror("readdir");
-                if (result == errSUCCESS) {
-                    result = errREADDIR;
-                }
+            if (errno) {
+                perror(source);
+                error = errREADDIR;
             }
             break;
         }
-
-        if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, "..")) {
+        const char *name = entry->d_name;
+        if (!strcmp(name, ".") || !strcmp(name, "..")) {
             continue;
         }
 
-        char srcFilePath[PATH_MAX] = {};
-        char dstFilePath[PATH_MAX] = {};
-
-        errorCode_t error = expandPath(srcFilePath, srcPath, entry->d_name);
+        char from[PATH_MAX], to[PATH_MAX];
+        error = expandPath(from, source, name);
         if (error == errSUCCESS) {
-            error = expandPath(dstFilePath, dstPath, entry->d_name);
+            error = expandPath(to, destination, name);
         }
         if (error == errSUCCESS) {
-            error = backupFile(srcFilePath, dstFilePath);
-        }
-        if (result == errSUCCESS && error != errSUCCESS) {
-            result = error;
+            error = backupEntry(from, to);
         }
     }
-
-    if (closedir(srcDir) == -1) {
-        perror("closedir");
-        if (result == errSUCCESS) {
-            result = errCLOSEDIR;
+    if (closedir(dir) == -1) {
+        perror(source);
+        if (error == errSUCCESS) {
+            return errCLOSEDIR;
         }
     }
-    return result;
+    return error;
 }
 
-errorCode_t initBackup(const char *sourceDir, const char *backupDirPath) {
-    assert(sourceDir);
-    assert(backupDirPath);
+bool directoryContains(const char *directory, const char *path) {
+    size_t length = strlen(directory);
+    return !strcmp(directory, "/") ||
+           (!strncmp(path, directory, length) &&
+            (path[length] == '/' || path[length] == '\0'));
+}
 
-    errorCode_t error = errSUCCESS;
-
-    if (mkdir(backupDirPath, 0700) == -1) {
-        perror(backupDirPath);
-        return errMKDIR;
-    }
-
-    char path[PATH_MAX] = {0};
-    error = expandPath(path, backupDirPath, "samples");
+errorCode_t initBackup(const char *sourceDir, const char *backupPath, char *absolutePath) {
+    errorCode_t error = makeDirectory(backupPath);
     if (error != errSUCCESS) {
         return error;
     }
-
-    if (mkdir(path, 0700) == -1) {
-        perror(path);
-        return errMKDIR;
+    if (!realpath(backupPath, absolutePath)) {
+        perror(backupPath);
+        rmdir(backupPath);
+        return errREALPATH;
+    }
+    if (directoryContains(sourceDir, absolutePath)) {
+        fprintf(stderr, "Backup must be outside the monitored directory\n");
+        rmdir(backupPath);
+        return errBACKUP_LOCATION;
     }
 
-    char initialDirPath[PATH_MAX] = {0};
-    error = expandPath(initialDirPath, backupDirPath, "initial");
+    char path[PATH_MAX], initial[PATH_MAX];
+    if (expandPath(path, absolutePath, SAMPLES_DIR) != errSUCCESS ||
+        expandPath(initial, absolutePath, "initial") != errSUCCESS) {
+        return errLONG_PATH;
+    }
+
+    error = makeDirectory(path);
     if (error != errSUCCESS) {
         return error;
     }
-    error = backupDir(sourceDir, initialDirPath);
+    error = backupDir(sourceDir, initial);
     if (error != errSUCCESS) {
         return error;
     }
+    error = expandPath(path, absolutePath, PREVIOUS_DIR);
+    if (error != errSUCCESS) {
+        return error;
+    }
+    return backupDir(initial, path);
+}
 
-    error = expandPath(path, backupDirPath, "previous");
-    if (error != errSUCCESS) {
-        return error;
+static errorCode_t samplePath(char *path, const char *backupPath, unsigned long number,
+                              const char *extension) {
+    const int sampleNumberWidth = 6;
+    int length = snprintf(path, PATH_MAX, "%s/" SAMPLES_DIR "/%0*lu.%s",
+                          backupPath, sampleNumberWidth, number, extension);
+    if (length < 0 || length >= PATH_MAX) {
+        fprintf(stderr, "Sample path is too long: %s\n", backupPath);
+        return errLONG_PATH;
     }
-    error = backupDir(initialDirPath, path);
-    if (error != errSUCCESS) {
-        return error;
-    }
-
     return errSUCCESS;
 }
 
-errorCode_t sampleFile(const char *previousPath,
-                       const char *currentPath,
-                       const char *diffPath) {
-    assert(previousPath);
-    assert(currentPath);
-    assert(diffPath);
+static int removeEntry(const char *path, const struct stat *info,
+                       int type, struct FTW *position) {
+    (void)info;
+    (void)type;
+    (void)position;
+    return remove(path);
+}
 
-    errorCode_t error = createDiff(previousPath, currentPath, diffPath);
+static errorCode_t saveDiff(const char *backupPath, const char *path) {
+    enum {
+        DIFF_CHANGED = 1,
+        CHILD_DUP2_FAILED = 126,
+        CHILD_EXEC_FAILED = 127,
+    };
+
+    int output = open(path, O_WRONLY | O_CREAT | O_TRUNC, PRIVATE_FILE_MODE);
+    if (output == -1) {
+        perror(path);
+        return errOPEN;
+    }
+
+    pid_t pid = fork();
+    if (pid == 0) {
+        if (dup2(output, STDOUT_FILENO) == -1) {
+            perror("dup2");
+            _exit(CHILD_DUP2_FAILED);
+        }
+        if (output != STDOUT_FILENO) {
+            close(output);
+        }
+        execlp("git", "git", "-C", backupPath, "diff", "--no-index",
+               "--no-renames", "--no-color", "--binary", "--no-ext-diff",
+               "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/",
+               "--", PREVIOUS_DIR, NEXT_DIR, (char *)NULL);
+        perror("git");
+        _exit(CHILD_EXEC_FAILED);
+    }
+
+    if (pid == -1) {
+        perror("fork");
+        close(output);
+        return errFORK;
+    }
+    errorCode_t error = errSUCCESS;
+    if (close(output) == -1) {
+        perror(path);
+        error = errCLOSE;
+    }
+
+    int status;
+    while (waitpid(pid, &status, 0) == -1) {
+        if (errno != EINTR) {
+            perror("waitpid");
+            return error == errSUCCESS ? errWAITPID : error;
+        }
+    }
     if (error != errSUCCESS) {
         return error;
     }
-
-    struct stat info = {0};
-    if (stat(diffPath, &info) == -1) {
-        perror(diffPath);
-        return errSTAT;
+    if (WIFEXITED(status)) {
+        int exitCode = WEXITSTATUS(status);
+        if (exitCode <= DIFF_CHANGED) {
+            return errSUCCESS;
+        }
+        if (exitCode == CHILD_DUP2_FAILED) {
+            return errDUP2;
+        }
+        if (exitCode == CHILD_EXEC_FAILED) {
+            return errEXEC;
+        }
     }
-    if (info.st_size == 0 && unlink(diffPath) == -1) {
-        perror(diffPath);
+    fprintf(stderr, "Cannot create diff: %s\n", path);
+    return errDIFF;
+}
+
+static errorCode_t saveTime(const char *path) {
+    struct timespec now;
+    if (clock_gettime(CLOCK_REALTIME, &now) == -1) {
+        perror("clock_gettime");
+        return errTIME;
+    }
+
+    FILE *file = fopen(path, "w");
+    if (!file) {
+        perror(path);
+        return errOPEN;
+    }
+    if (fprintf(file, "%lld.%03ld\n", (long long)now.tv_sec,
+                now.tv_nsec / NS_PER_MILLISECOND) < 0) {
+        perror(path);
+        fclose(file);
+        return errWRITE;
+    }
+    if (fclose(file) == EOF) {
+        perror(path);
+        return errCLOSE;
+    }
+    return errSUCCESS;
+}
+
+static errorCode_t replacePrevious(const char *previous, const char *next, const char *old) {
+    if (rename(previous, old) == -1) {
+        perror(previous);
+        return errRENAME;
+    }
+    if (rename(next, previous) == -1) {
+        perror(next);
+        if (rename(old, previous) == -1) {
+            perror(old);
+        }
+        return errRENAME;
+    }
+    return errSUCCESS;
+}
+
+errorCode_t saveSample(const char *sourceDir, const char *backupPath, unsigned long number) {
+    const int removeTreeFdLimit = 16;
+    char previous[PATH_MAX], next[PATH_MAX], old[PATH_MAX];
+    char diff[PATH_MAX], time[PATH_MAX];
+    if (expandPath(previous, backupPath, PREVIOUS_DIR) != errSUCCESS ||
+        expandPath(next, backupPath, NEXT_DIR) != errSUCCESS ||
+        expandPath(old, backupPath, "old") != errSUCCESS ||
+        samplePath(diff, backupPath, number, "diff") != errSUCCESS ||
+        samplePath(time, backupPath, number, "time") != errSUCCESS) {
+        return errLONG_PATH;
+    }
+
+    errorCode_t error = backupDir(sourceDir, next);
+    if (error == errSUCCESS) {
+        error = saveDiff(backupPath, diff);
+    }
+    if (error == errSUCCESS) {
+        error = saveTime(time);
+    }
+    if (error == errSUCCESS) {
+        error = replacePrevious(previous, next, old);
+    }
+    if (error != errSUCCESS) {
+        unlink(diff);
+        unlink(time);
+        nftw(next, removeEntry, removeTreeFdLimit, FTW_DEPTH | FTW_PHYS);
+        return error;
+    }
+
+    if (nftw(old, removeEntry, removeTreeFdLimit, FTW_DEPTH | FTW_PHYS) == -1) {
+        perror(old);
         return errUNLINK;
     }
     return errSUCCESS;
 }
 
-errorCode_t sampleDirectory(const char *previousDir,
-                            const char *currentDir,
-                            const char *sampleDir) {
-    assert(previousDir);
-    assert(currentDir);
-    assert(sampleDir);
-
-    DIR *dir = opendir(currentDir);
-    if (dir == NULL) {
-        perror(currentDir);
-        return errOPENDIR;
-    }
-    if (mkdir(sampleDir, 0700) == -1) {
-        perror(sampleDir);
-        if (closedir(dir) == -1) {
-            perror("closedir");
-        }
-        return errMKDIR;
+errorCode_t printSample(const char *backupPath, unsigned long number) {
+    char time[PATH_MAX], diff[PATH_MAX];
+    if (samplePath(time, backupPath, number, "time") != errSUCCESS ||
+        samplePath(diff, backupPath, number, "diff") != errSUCCESS) {
+        return errLONG_PATH;
     }
 
-    errorCode_t result = errSUCCESS;
-    for (;;) {
-        errno = 0;
-        struct dirent *entry = readdir(dir);
-        if (entry == NULL) {
-            if (errno != 0) {
-                perror("readdir");
-                if (result == errSUCCESS) {
-                    result = errREADDIR;
-                }
-            }
-            break;
-        }
-        if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, "..")) {
-            continue;
-        }
-
-        char previousPath[PATH_MAX];
-        char currentPath[PATH_MAX];
-        char samplePath[PATH_MAX];
-        errorCode_t error = expandPath(previousPath, previousDir, entry->d_name);
-        if (error == errSUCCESS) {
-            error = expandPath(currentPath, currentDir, entry->d_name);
-        }
-        if (error == errSUCCESS) {
-            error = expandPath(samplePath, sampleDir, entry->d_name);
-        }
-        if (error != errSUCCESS) {
-            if (result == errSUCCESS) {
-                result = error;
-            }
-            continue;
-        }
-
-        struct stat previousInfo = {0};
-        struct stat currentInfo = {0};
-        if (lstat(currentPath, &currentInfo) == -1) {
-            perror(currentPath);
-            error = errLSTAT;
-        } else if (lstat(previousPath, &previousInfo) == -1) {
-            if (errno != ENOENT) {
-                perror(previousPath);
-                error = errLSTAT;
-            }
-        } else if (S_ISDIR(currentInfo.st_mode) && S_ISDIR(previousInfo.st_mode)) {
-            error = sampleDirectory(previousPath, currentPath, samplePath);
-        } else if (S_ISREG(currentInfo.st_mode) && S_ISREG(previousInfo.st_mode)) {
-            error = sampleFile(previousPath, currentPath, samplePath);
-        }
-        if (result == errSUCCESS && error != errSUCCESS) {
-            result = error;
-        }
+    if (printf("Sample %lu, Unix time ", number) < 0) {
+        perror("stdout");
+        return errWRITE;
     }
-
-    if (closedir(dir) == -1) {
-        perror("closedir");
-        if (result == errSUCCESS) {
-            result = errCLOSEDIR;
-        }
+    errorCode_t error = printFile(time);
+    if (error != errSUCCESS) {
+        return error;
     }
-    return result;
+    return printFile(diff);
 }
