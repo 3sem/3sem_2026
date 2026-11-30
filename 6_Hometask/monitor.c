@@ -18,7 +18,7 @@
 #include "consts.h"
 #include "fileFuncs.h"
 
-static bool getSourceDirectory(const Monitor *monitor, long pid, char *path) {
+bool getSourceDirectory(const Monitor *monitor, long pid, char *path) {
     assert(monitor);
     assert(path);
 
@@ -61,7 +61,7 @@ bool setSamplingPeriod(int timerFd, long milliseconds) {
     return true;
 }
 
-static bool takeSample(Monitor *monitor) {
+bool takeSample(Monitor *monitor) {
     assert(monitor);
 
     const long noPid = 0;
@@ -85,7 +85,7 @@ static bool takeSample(Monitor *monitor) {
     return true;
 }
 
-static int monitorLoop(Monitor *monitor, int commandFd, int signalFd, bool isDaemonMode) {
+int monitorLoop(Monitor *monitor, int commandFd, int signalFd, bool isDaemonMode) {
     assert(monitor);
 
     enum { COMMANDS, TIMER, SIGNALS, TERMINAL, FD_COUNT };
@@ -124,7 +124,7 @@ static int monitorLoop(Monitor *monitor, int commandFd, int signalFd, bool isDae
     return EXIT_SUCCESS;
 }
 
-static int startMonitor(Monitor *monitor, bool isDaemonMode) {
+int startMonitor(Monitor *monitor, bool isDaemonMode) {
     assert(monitor);
 
     char fifoPath[PATH_MAX];
@@ -171,7 +171,7 @@ static int startMonitor(Monitor *monitor, bool isDaemonMode) {
     return result;
 }
 
-static bool detachDaemon(const char *backupPath) {
+bool detachDaemon(const char *backupPath) {
     assert(backupPath);
 
     char logPath[PATH_MAX];

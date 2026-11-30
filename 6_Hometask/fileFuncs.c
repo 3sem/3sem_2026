@@ -44,7 +44,7 @@ errorCode_t makeDirectory(const char *path) {
     return errSUCCESS;
 }
 
-static FILE *openFile(const char *path, const char *mode) {
+FILE *openFile(const char *path, const char *mode) {
     assert(path);
     assert(mode);
 
@@ -55,7 +55,7 @@ static FILE *openFile(const char *path, const char *mode) {
     return file;
 }
 
-static errorCode_t copyStream(FILE *source, FILE *destination) {
+errorCode_t copyStream(FILE *source, FILE *destination) {
     assert(source);
     assert(destination);
 
@@ -75,7 +75,7 @@ static errorCode_t copyStream(FILE *source, FILE *destination) {
     return errSUCCESS;
 }
 
-static errorCode_t closeFile(FILE *file, const char *path, errorCode_t error) {
+errorCode_t closeFile(FILE *file, const char *path, errorCode_t error) {
     assert(file);
     assert(path);
 
@@ -148,9 +148,11 @@ errorCode_t saveProcessStat(long pid, const char *backupPath) {
 
     char source[PATH_MAX], destination[PATH_MAX];
     snprintf(source, sizeof(source), "/proc/%ld/stat", pid);
+
     errorCode_t error = expandPath(destination, backupPath, "process.stat");
     if (error != errSUCCESS) {
         return error;
     }
+
     return cpFile(source, destination);
 }

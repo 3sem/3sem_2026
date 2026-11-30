@@ -12,8 +12,20 @@ typedef struct {
     bool running;
 } Monitor;
 
-bool setSamplingPeriod(int timerFd, long milliseconds);
+bool getSourceDirectory(const Monitor *monitor, long pid, char *path);
+
 bool setMonitoredPid(Monitor *monitor, long pid);
-int runMonitor(long pid, const char *backupPath, bool background);
+
+bool setSamplingPeriod(int timerFd, long milliseconds);
+
+bool takeSample(Monitor *monitor);
+
+int monitorLoop(Monitor *monitor, int commandFd, int signalFd, bool isDaemonMode);
+
+int startMonitor(Monitor *monitor, bool isDaemonMode);
+
+bool detachDaemon(const char *backupPath);
+
+int runMonitor(long pid, const char *backupPath, bool isDaemonMode);
 
 #endif

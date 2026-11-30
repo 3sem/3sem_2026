@@ -15,6 +15,11 @@ typedef struct {
 extern const char COMMAND_HELP[];
 
 bool parseNumber(const char *text, long minimum, long *value);
+
+void printHistory(const Monitor *monitor, unsigned long count, unsigned long ago);
+
+void handleCommand(Monitor *monitor, char *line);
+
 ssize_t readCommands(Monitor *monitor, int fd, CommandBuffer *input);
 
 #endif

@@ -30,7 +30,7 @@ bool parseNumber(const char *text, long minimum, long *value) {
     return true;
 }
 
-static void printHistory(const Monitor *monitor, unsigned long count, unsigned long ago) {
+void printHistory(const Monitor *monitor, unsigned long count, unsigned long ago) {
     assert(monitor);
 
     if (ago >= monitor->sampleNumber) {
@@ -49,7 +49,7 @@ static void printHistory(const Monitor *monitor, unsigned long count, unsigned l
     }
 }
 
-static void handleCommand(Monitor *monitor, char *line) {
+void handleCommand(Monitor *monitor, char *line) {
     assert(monitor);
     assert(line);
 

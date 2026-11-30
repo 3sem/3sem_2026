@@ -23,9 +23,7 @@ static const char *const NEXT_DIR = "next";
 static const char *const SAMPLES_DIR = "samples";
 static const char *const INITIAL_DIR = "initial";
 
-static errorCode_t backupDir(const char *source, const char *destination);
-
-static errorCode_t backupEntry(const char *source, const char *destination) {
+errorCode_t backupEntry(const char *source, const char *destination) {
     assert(source);
     assert(destination);
 
@@ -43,7 +41,7 @@ static errorCode_t backupEntry(const char *source, const char *destination) {
     return errSUCCESS;
 }
 
-static errorCode_t backupDir(const char *source, const char *destination) {
+errorCode_t backupDir(const char *source, const char *destination) {
     assert(source);
     assert(destination);
 
@@ -87,7 +85,7 @@ static errorCode_t backupDir(const char *source, const char *destination) {
     return error;
 }
 
-static errorCode_t backupSubdir(const char *srcDir, const char *backupPath,
+errorCode_t backupSubdir(const char *srcDir, const char *backupPath,
                                 const char *subDirName) {
     assert(srcDir);
     assert(backupPath);
@@ -101,7 +99,7 @@ static errorCode_t backupSubdir(const char *srcDir, const char *backupPath,
     return backupDir(srcDir, backupSubdirPath);
 }
 
-static errorCode_t backupPrevious(const char *backupPath) {
+errorCode_t backupPrevious(const char *backupPath) {
     assert(backupPath);
 
     char initial[PATH_MAX];
@@ -157,7 +155,7 @@ errorCode_t initBackup(const char *srcDir, const char *backupPath, char *absBack
     return backupPrevious(absBackupPath);
 }
 
-static errorCode_t samplePath(char *path, const char *backupPath, unsigned long number,
+errorCode_t samplePath(char *path, const char *backupPath, unsigned long number,
                               const char *extension) {
     assert(path);
     assert(backupPath);
@@ -173,7 +171,7 @@ static errorCode_t samplePath(char *path, const char *backupPath, unsigned long 
     return errSUCCESS;
 }
 
-static int removeEntry(const char *path, const struct stat *info,
+int removeEntry(const char *path, const struct stat *info,
                        int type, struct FTW *position) {
     assert(path);
     assert(info);
@@ -185,7 +183,7 @@ static int removeEntry(const char *path, const struct stat *info,
     return remove(path);
 }
 
-static errorCode_t saveDiff(const char *backupPath, const char *path) {
+errorCode_t saveDiff(const char *backupPath, const char *path) {
     assert(backupPath);
     assert(path);
 
@@ -255,7 +253,7 @@ static errorCode_t saveDiff(const char *backupPath, const char *path) {
     return errDIFF;
 }
 
-static errorCode_t saveTime(const char *path) {
+errorCode_t saveTime(const char *path) {
     assert(path);
 
     struct timespec now;
@@ -282,7 +280,7 @@ static errorCode_t saveTime(const char *path) {
     return errSUCCESS;
 }
 
-static errorCode_t replacePrevious(const char *previous, const char *next, const char *old) {
+errorCode_t replacePrevious(const char *previous, const char *next, const char *old) {
     assert(previous);
     assert(next);
     assert(old);
