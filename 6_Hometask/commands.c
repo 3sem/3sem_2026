@@ -10,6 +10,7 @@
 
 #include "commands.h"
 #include "backup.h"
+#include "consts.h"
 
 const char *const COMMAND_HELP = "Commands: diff | history K [AGO] | period MS | pid PID | stop";
 
@@ -65,7 +66,7 @@ bool handleDiffCommand(const Monitor *monitor, const char *argument) {
     if (argument) {
         return false;
     }
-    printHistory(monitor, 1, 0);
+    printHistory(monitor, MIN_HISTORY_COUNT, MIN_HISTORY_OFFSET);
     return true;
 }
 
@@ -75,8 +76,8 @@ bool handleHistoryCommand(const Monitor *monitor, const char *countArgument,
 
     long sampleCount = 0;
     long samplesAgo = 0;
-    if (!countArgument || !parseNumber(countArgument, 1, &sampleCount) ||
-        (offsetArgument && !parseNumber(offsetArgument, 0, &samplesAgo)) ||
+    if (!countArgument || !parseNumber(countArgument, MIN_HISTORY_COUNT, &sampleCount) ||
+        (offsetArgument && !parseNumber(offsetArgument, MIN_HISTORY_OFFSET, &samplesAgo)) ||
         extraArgument) {
         return false;
     }
@@ -88,7 +89,7 @@ bool handlePeriodCommand(Monitor *monitor, const char *argument, const char *ext
     assert(monitor);
 
     long periodMs = 0;
-    if (!argument || extraArgument || !parseNumber(argument, 1, &periodMs)) {
+    if (!argument || extraArgument || !parseNumber(argument, MIN_PERIOD_MS, &periodMs)) {
         return false;
     }
     if (setSamplingPeriod(monitor->timerFd, periodMs)) {
@@ -101,7 +102,7 @@ bool handlePidCommand(Monitor *monitor, const char *argument, const char *extraA
     assert(monitor);
 
     long processPid = 0;
-    if (!argument || extraArgument || !parseNumber(argument, 1, &processPid)) {
+    if (!argument || extraArgument || !parseNumber(argument, MIN_PROCESS_PID, &processPid)) {
         return false;
     }
     if (setMonitoredPid(monitor, processPid)) {

@@ -7,6 +7,7 @@
 #include <unistd.h>
 
 #include "commands.h"
+#include "consts.h"
 #include "monitor.h"
 
 int main(int argc, char **argv) {
@@ -20,7 +21,8 @@ int main(int argc, char **argv) {
     }
 
     long pid = 0;
-    if (option != -1 || argc - optind != 2 || !parseNumber(argv[optind], 1, &pid)) {
+    if (option != -1 || argc - optind != 2 ||
+        !parseNumber(argv[optind], MIN_PROCESS_PID, &pid)) {
         fprintf(stderr, "Usage: %s [-i|-d] <pid> <new_backup_dir>\n", argv[0]);
         return EXIT_FAILURE;
     }

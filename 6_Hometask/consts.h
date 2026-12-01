@@ -35,6 +35,14 @@ typedef enum errorCode_t {
 
 static const long DEFAULT_PERIOD_MS = 1000;
 
+static const long MIN_PROCESS_PID = 1;
+
+static const long MIN_PERIOD_MS = 1;
+
+static const long MIN_HISTORY_COUNT = 1;
+
+static const long MIN_HISTORY_OFFSET = 0;
+
 static const long NS_PER_MILLISECOND = 1000000L;
 
 static const mode_t PRIVATE_FILE_MODE = 0600;
