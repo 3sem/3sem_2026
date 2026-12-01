@@ -4,7 +4,6 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
-#include <ftw.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -22,6 +21,7 @@ static const char *const PREVIOUS_DIR = "previous";
 static const char *const NEXT_DIR = "next";
 static const char *const SAMPLES_DIR = "samples";
 static const char *const INITIAL_DIR = "initial";
+static const char *const OLD_DIR = "old";
 
 errorCode_t backupEntry(const char *source, const char *destination) {
     assert(source);
@@ -155,7 +155,7 @@ errorCode_t initBackup(const char *srcDir, const char *backupPath, char *absBack
     return backupPrevious(absBackupPath);
 }
 
-errorCode_t samplePath(char *path, const char *backupPath, unsigned long number,
+errorCode_t samplePath(char *path, const char *backupPath, unsigned long sampleNum,
                               const char *extension) {
     assert(path);
     assert(backupPath);
@@ -163,7 +163,7 @@ errorCode_t samplePath(char *path, const char *backupPath, unsigned long number,
 
     const int sampleNumberWidth = 6;
     int length = snprintf(path, PATH_MAX, "%s/%s/%0*lu.%s",
-                          backupPath, SAMPLES_DIR, sampleNumberWidth, number, extension);
+                          backupPath, SAMPLES_DIR, sampleNumberWidth, sampleNum, extension);
     if (length < 0 || length >= PATH_MAX) {
         fprintf(stderr, "Sample path is too long: %s\n", backupPath);
         return errLONG_PATH;
@@ -171,27 +171,9 @@ errorCode_t samplePath(char *path, const char *backupPath, unsigned long number,
     return errSUCCESS;
 }
 
-int removeEntry(const char *path, const struct stat *info,
-                       int type, struct FTW *position) {
-    assert(path);
-    assert(info);
-    assert(position);
-
-    (void)info;
-    (void)type;
-    (void)position;
-    return remove(path);
-}
-
 errorCode_t saveDiff(const char *backupPath, const char *path) {
     assert(backupPath);
     assert(path);
-
-    enum {
-        DIFF_CHANGED = 1,
-        CHILD_DUP2_FAILED = 126,
-        CHILD_EXEC_FAILED = 127,
-    };
 
     int output = open(path, O_WRONLY | O_CREAT | O_TRUNC, PRIVATE_FILE_MODE);
     if (output == -1) {
@@ -239,7 +221,7 @@ errorCode_t saveDiff(const char *backupPath, const char *path) {
     }
     if (WIFEXITED(status)) {
         int exitCode = WEXITSTATUS(status);
-        if (exitCode <= DIFF_CHANGED) {
+        if (exitCode <= 1) {
             return errSUCCESS;
         }
         if (exitCode == CHILD_DUP2_FAILED) {
@@ -299,18 +281,18 @@ errorCode_t replacePrevious(const char *previous, const char *next, const char *
     return errSUCCESS;
 }
 
-errorCode_t saveSample(const char *srcDir, const char *backupPath, unsigned long number) {
+errorCode_t saveSample(const char *srcDir, const char *backupPath, unsigned long sampleNum) {
     assert(srcDir);
     assert(backupPath);
 
-    const int removeTreeFdLimit = 16;
     char previous[PATH_MAX] = {0}, next[PATH_MAX] = {0}, old[PATH_MAX] = {0};
     char diff[PATH_MAX] = {0}, time[PATH_MAX] = {0};
+
     if (expandPath(previous, backupPath, PREVIOUS_DIR) != errSUCCESS ||
         expandPath(next, backupPath, NEXT_DIR) != errSUCCESS ||
-        expandPath(old, backupPath, "old") != errSUCCESS ||
-        samplePath(diff, backupPath, number, "diff") != errSUCCESS ||
-        samplePath(time, backupPath, number, "time") != errSUCCESS) {
+        expandPath(old, backupPath, OLD_DIR) != errSUCCESS ||
+        samplePath(diff, backupPath, sampleNum, "diff") != errSUCCESS ||
+        samplePath(time, backupPath, sampleNum, "time") != errSUCCESS) {
         return errLONG_PATH;
     }
 
@@ -324,30 +306,29 @@ errorCode_t saveSample(const char *srcDir, const char *backupPath, unsigned long
     if (error == errSUCCESS) {
         error = replacePrevious(previous, next, old);
     }
+
     if (error != errSUCCESS) {
         unlink(diff);
         unlink(time);
-        nftw(next, removeEntry, removeTreeFdLimit, FTW_DEPTH | FTW_PHYS);
+        if (removeTree(next) != errSUCCESS) {
+            fprintf(stderr, "Cannot remove temporary directory: %s\n", next);
+        }
         return error;
     }
 
-    if (nftw(old, removeEntry, removeTreeFdLimit, FTW_DEPTH | FTW_PHYS) == -1) {
-        perror(old);
-        return errUNLINK;
-    }
-    return errSUCCESS;
+    return removeTree(old);
 }
 
-errorCode_t printSample(const char *backupPath, unsigned long number) {
+errorCode_t printSample(const char *backupPath, unsigned long sampleNum) {
     assert(backupPath);
 
     char time[PATH_MAX] = {0}, diff[PATH_MAX] = {0};
-    if (samplePath(time, backupPath, number, "time") != errSUCCESS ||
-        samplePath(diff, backupPath, number, "diff") != errSUCCESS) {
+    if (samplePath(time, backupPath, sampleNum, "time") != errSUCCESS ||
+        samplePath(diff, backupPath, sampleNum, "diff") != errSUCCESS) {
         return errLONG_PATH;
     }
 
-    if (printf("Sample %lu, Unix time ", number) < 0) {
+    if (printf("Sample %lu, Unix time ", sampleNum) < 0) {
         perror("stdout");
         return errWRITE;
     }

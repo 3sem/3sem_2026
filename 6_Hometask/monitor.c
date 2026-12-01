@@ -82,6 +82,7 @@ bool takeSample(Monitor *monitor) {
     if (saveSample(source, monitor->backupPath, monitor->sampleNumber + 1) != errSUCCESS) {
         return false;
     }
+
     ++monitor->sampleNumber;
     return true;
 }

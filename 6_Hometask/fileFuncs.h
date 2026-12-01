@@ -10,6 +10,8 @@ bool directoryContains(const char *directory, const char *path);
 
 errorCode_t expandPath(char *path, const char *directory, const char *name);
 
+errorCode_t removeTree(const char *path);
+
 errorCode_t makeDirectory(const char *path);
 
 FILE *openFile(const char *path, const char *mode);

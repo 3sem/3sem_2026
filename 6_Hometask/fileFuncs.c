@@ -1,6 +1,8 @@
 #define _XOPEN_SOURCE 700
 
 #include <assert.h>
+#include <dirent.h>
+#include <errno.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -29,6 +31,67 @@ errorCode_t expandPath(char *path, const char *directory, const char *name) {
     if (length < 0 || length >= PATH_MAX) {
         fprintf(stderr, "Cannot build path: %s/%s\n", directory, name);
         return errLONG_PATH;
+    }
+    return errSUCCESS;
+}
+
+errorCode_t removeTree(const char *path) {
+    assert(path);
+
+    struct stat info = {0};
+    if (lstat(path, &info) == -1) {
+        perror(path);
+        return errLSTAT;
+    }
+
+    if (!S_ISDIR(info.st_mode)) {
+        if (unlink(path) == -1) {
+            perror(path);
+            return errUNLINK;
+        }
+        return errSUCCESS;
+    }
+
+    DIR *dir = opendir(path);
+    if (!dir) {
+        perror(path);
+        return errOPENDIR;
+    }
+
+    errorCode_t error = errSUCCESS;
+    while (error == errSUCCESS) {
+        errno = 0;
+        struct dirent *entry = readdir(dir);
+        if (!entry) {
+            if (errno) {
+                perror(path);
+                error = errREADDIR;
+            }
+            break;
+        }
+        if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, "..")) {
+            continue;
+        }
+
+        char child[PATH_MAX] = {0};
+        error = expandPath(child, path, entry->d_name);
+        if (error == errSUCCESS) {
+            error = removeTree(child);
+        }
+    }
+
+    if (closedir(dir) == -1) {
+        perror(path);
+        if (error == errSUCCESS) {
+            error = errCLOSEDIR;
+        }
+    }
+    if (error != errSUCCESS) {
+        return error;
+    }
+    if (rmdir(path) == -1) {
+        perror(path);
+        return errRMDIR;
     }
     return errSUCCESS;
 }
