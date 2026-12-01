@@ -1,0 +1,9 @@
+*.o
+*.out
+build/
+input.txt
+output.txt
+.vscode/
+.cache/
+compile_commands.json
+*.swp
