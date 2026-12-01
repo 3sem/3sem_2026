@@ -1,7 +1,7 @@
 #include "monitor.h"
+#include "monitor-client.h"
 #include "ui.h"
 #include "common/daemon/daemon.h"
-#include "common/daemon/daemon-control.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -19,7 +19,7 @@ int main(int argc, char *argv[]){
     }
 
     if (command != NULL)
-        return sendDaemonCommand(context.socketPath, command) == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
+        return sendMonitorCommand(context.socketPath, command) == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 
     if (parsePid(pidText, &context.targetPid) == -1) {
         fprintf(stderr, "Invalid PID: %s\n", pidText);

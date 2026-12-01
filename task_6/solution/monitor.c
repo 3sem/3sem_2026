@@ -1,12 +1,10 @@
 #define _GNU_SOURCE
 
 #include "monitor.h"
+#include "monitor-control.h"
 
 #include "common/linuxCmd.h"
-#include "common/daemon/daemonCommands.h"
 
-#include <arpa/inet.h>
-#include <endian.h>
 #include <errno.h>
 #include <limits.h>
 #include <stdio.h>
@@ -17,11 +15,8 @@
 
 #include <dirent.h>
 #include <fcntl.h>
-#include <poll.h>
 #include <sys/sendfile.h>
-#include <sys/socket.h>
 #include <sys/stat.h>
-#include <sys/un.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -29,66 +24,38 @@ enum {
     PROC_PATH_CAPACITY = 64,
     ENCODING_NAME_CAPACITY = 32,
     DIFF_LINE_CAPACITY = 4096,
-    CONTROL_SOCKET_BACKLOG = 4,
-    CONTROL_CLIENT_TIMEOUT_MS = 5000,
-    MILLISECONDS_PER_SECOND = 1000,
-    NANOSECONDS_PER_MILLISECOND = 1000000,
     DEFAULT_SAMPLE_INTERVAL_MS = 1000,
     INITIAL_SAMPLE_INDEX_CAPACITY = 64
 };
 
 static const char PENDING_COPY_TEMPLATE[] = ".backup-pending-XXXXXX";
-
-typedef struct {
+struct CwdWatch {
     pid_t targetPid;
     DIR *directory;
+
     char path[PATH_MAX];
     char backupPath[PATH_MAX];
     char workingPath[PATH_MAX];
     char pendingPath[sizeof(PENDING_COPY_TEMPLATE)];
+
     FILE *journal;
     DIR *pending;
     int workingFd;
+
     off_t *sampleEnds;
     size_t sampleCount;
     size_t sampleCapacity;
-} CwdWatch;
-
-typedef struct {
-    CwdWatch watch;
-    int periodMs;
-    int64_t nextSample;
-    bool stopping;
-} MonitorState;
+};
 
 typedef struct {
     size_t regularFileCount;
     size_t textFileCount;
 } CwdSample;
 
-typedef struct {
-    int fd;
-    int64_t deadline;
-    uint8_t request[1 + sizeof(uint32_t)];
-    size_t received;
-    off_t diffOffset;
-    off_t diffEnd;
-} ControlClient;
-
 static int bindCwd(CwdWatch *watch, pid_t targetPid);
 static int startWatch(CwdWatch *watch, pid_t targetPid);
 static void closeCwd(CwdWatch *watch);
-static int monitorCwd(MonitorState *state, int controlFd);
-static int openControlSocket(const char *path);
-static int64_t monotonicMilliseconds(void);
-static int pollControlSocket(MonitorState *state, int listenerFd, ControlClient *client,
-                             int64_t now, int timeoutMs);
-static bool receiveControlRequest(MonitorState *state, ControlClient *client);
-static void commandsHandler(MonitorState *state, ControlClient *client, DaemonRequest request);
-static int sendControlBytes(int fd, const uint8_t *bytes, size_t length);
-static void sendControlReply(int fd, DaemonReplyCode code, const char *payload);
-static void startDiffReply(const CwdWatch *watch, ControlClient *client, uint32_t sampleCount);
-static bool sendDiffChunk(const CwdWatch *watch, ControlClient *client);
+static int monitorCwd(CwdWatch *watch, MonitorControl *control);
 
 static int openCopyDirectories(CwdWatch *watch, DIR **pending);
 
@@ -109,54 +76,47 @@ static int writeCreatedFile(FILE *journal, int pendingFd, const char *name);
 int runMonitor(void *context)
 {
     const MonitorContext *config = context;
-    MonitorState state = { .periodMs = DEFAULT_SAMPLE_INTERVAL_MS };
+    CwdWatch watch = {0};
+    MonitorControl control;
 
-    int controlFd = -1;
-    if (config->socketPath != NULL) {
-        controlFd = openControlSocket(config->socketPath);
-        if (controlFd == -1)
-            return -1;
-    }
+    if (openMonitorControl(&control, config->socketPath, DEFAULT_SAMPLE_INTERVAL_MS) == -1)
+        return -1;
 
-    int result = startWatch(&state.watch, config->targetPid);
+    int result = startWatch(&watch, config->targetPid);
     if (result == 0)
-        result = monitorCwd(&state, controlFd);
+        result = monitorCwd(&watch, &control);
 
-    if (controlFd >= 0) {
-        close(controlFd);
-        unlink(config->socketPath);
-    }
-    closeCwd(&state.watch);
+    closeMonitorControl(&control);
+    closeCwd(&watch);
     return result;
 }
 
-static int openControlSocket(const char *path)
+pid_t cwdWatchPid(const CwdWatch *watch)
 {
-    struct sockaddr_un addr = { .sun_family = AF_UNIX };
-    int length = snprintf(addr.sun_path, sizeof(addr.sun_path), "%s", path);
-    if (length <= 0 || (size_t)length >= sizeof(addr.sun_path)) {
-        fprintf(stderr, "Invalid control socket path: %s\n", path);
+    return watch->targetPid;
+}
+
+int switchCwdWatch(CwdWatch *watch, pid_t targetPid)
+{
+    CwdWatch next = {0};
+    if (startWatch(&next, targetPid) == -1) {
+        closeCwd(&next);
         return -1;
     }
 
-    int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
-    if (fd == -1) {
-        perror("socket");
-        return -1;
-    }
-    if (bind(fd, (const struct sockaddr *)&addr, sizeof(addr)) == -1) {
-        perror(path);
-        close(fd);
-        return -1;
-    }
-    if (listen(fd, CONTROL_SOCKET_BACKLOG) == -1) {
-        perror("listen");
-        close(fd);
-        unlink(path);
-        return -1;
-    }
+    closeCwd(watch);
+    *watch = next;
+    return 0;
+}
 
-    return fd;
+CwdJournalRange cwdWatchSampleRange(const CwdWatch *watch, uint32_t sampleCount)
+{
+    size_t firstSample = watch->sampleCount > sampleCount ? watch->sampleCount - sampleCount : 0;
+    return (CwdJournalRange){
+        .fd = fileno(watch->journal),
+        .start = firstSample > 0 ? watch->sampleEnds[firstSample - 1] : 0,
+        .end = watch->sampleCount > 0 ? watch->sampleEnds[watch->sampleCount - 1] : 0
+    };
 }
 
 static void closeCwd(CwdWatch *watch)
@@ -291,249 +251,29 @@ static int readCwdSample(CwdWatch *watch, CwdSample *sample, int backupFd, int p
     }
 }
 
-static int monitorCwd(MonitorState *state, int controlFd)
+static int monitorCwd(CwdWatch *watch, MonitorControl *control)
 {
-    ControlClient client = { .fd = -1 };
-
-    while (!state->stopping) {
-        int64_t now = monotonicMilliseconds();
+    while (!control->stopping) {
+        int64_t now = monitorNowMs();
         if (now == -1)
             break;
 
-        int timeoutMs = now < state->nextSample ? (int)(state->nextSample - now) : 0;
-        if (pollControlSocket(state, controlFd, &client, now, timeoutMs) == -1 || state->stopping)
+        if (pollMonitorControl(control, watch, now) == -1 || control->stopping)
             break;
 
-        now = monotonicMilliseconds();
+        now = monitorNowMs();
         if (now == -1)
             break;
-        if (now < state->nextSample)
+        if (now < control->nextSample)
             continue;
 
-        if (saveCwdSample(&state->watch) == -1)
+        if (saveCwdSample(watch) == -1)
             break;
 
-        state->nextSample = now + state->periodMs;
+        control->nextSample = now + control->periodMs;
     }
 
-    if (client.fd >= 0)
-        close(client.fd);
-    return state->stopping ? 0 : -1;
-}
-
-static int64_t monotonicMilliseconds(void)
-{
-    struct timespec now;
-    if (clock_gettime(CLOCK_MONOTONIC, &now) == -1) {
-        perror("clock_gettime");
-        return -1;
-    }
-    return (int64_t)now.tv_sec * MILLISECONDS_PER_SECOND +
-           now.tv_nsec / NANOSECONDS_PER_MILLISECOND;
-}
-
-static int pollControlSocket(MonitorState *state, int listenerFd, ControlClient *client,
-                             int64_t now, int timeoutMs)
-{
-    if (client->fd >= 0 && now >= client->deadline) {
-        close(client->fd);
-        client->fd = -1;
-    }
-
-    if (client->fd >= 0 && client->deadline - now < timeoutMs)
-        timeoutMs = (int)(client->deadline - now);
-
-    bool sendingDiff = client->fd >= 0 && client->diffOffset < client->diffEnd;
-    struct pollfd watched = {
-        .fd = client->fd >= 0 ? client->fd : listenerFd,
-        .events = sendingDiff ? POLLOUT : POLLIN
-    };
-    int ready = poll(&watched, 1, timeoutMs);
-    if (ready == -1 && errno != EINTR) {
-        perror("poll");
-        return -1;
-    }
-    if (ready <= 0)
-        return 0;
-
-    if (client->fd >= 0) {
-        if (sendingDiff) {
-            if ((watched.revents & POLLOUT) && sendDiffChunk(&state->watch, client))
-                return 0;
-        } else if ((watched.revents & (POLLIN | POLLHUP)) && receiveControlRequest(state, client)) {
-            return 0;
-        }
-        close(client->fd);
-        client->fd = -1;
-        return 0;
-    }
-
-    if (!(watched.revents & POLLIN)) {
-        fprintf(stderr, "Control listener stopped\n");
-        return -1;
-    }
-
-    int fd = accept4(listenerFd, NULL, NULL, SOCK_NONBLOCK | SOCK_CLOEXEC);
-    if (fd == -1) {
-        if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK || errno == ECONNABORTED)
-            return 0;
-        perror("accept4");
-        return -1;
-    }
-
-    int64_t acceptedAt = monotonicMilliseconds();
-    if (acceptedAt == -1) {
-        close(fd);
-        return -1;
-    }
-    *client = (ControlClient){ .fd = fd, .deadline = acceptedAt + CONTROL_CLIENT_TIMEOUT_MS };
-    return 0;
-}
-
-static bool receiveControlRequest(MonitorState *state, ControlClient *client)
-{
-    size_t length = 1;
-    if (client->received > 0 && daemonCommandHasArgument((DaemonCommand)client->request[0]))
-        length = sizeof(client->request);
-
-    ssize_t count = recv(client->fd, client->request + client->received,
-                         length - client->received, 0);
-    if (count == -1)
-        return errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK;
-    if (count == 0)
-        return false;
-    client->received += (size_t)count;
-
-    DaemonRequest request = { .code = client->request[0] };
-    if (daemonCommandHasArgument((DaemonCommand)request.code)) {
-        if (client->received < sizeof(client->request))
-            return true;
-        memcpy(&request.argument, client->request + 1, sizeof(request.argument));
-        request.argument = ntohl(request.argument);
-    }
-
-    commandsHandler(state, client, request);
-    return client->diffOffset < client->diffEnd;
-}
-
-static void commandsHandler(MonitorState *state, ControlClient *client, DaemonRequest request)
-{
-    DaemonCommand command = (DaemonCommand)request.code;
-    if (daemonCommandHasArgument(command) && (request.argument == 0 || request.argument > INT_MAX)) {
-        sendControlReply(client->fd, DAEMON_REPLY_INVALID_ARGUMENT, NULL);
-        return;
-    }
-
-    char status[DAEMON_REPLY_CAPACITY];
-    DaemonReplyCode result = DAEMON_REPLY_OK;
-    const char *payload = NULL;
-
-    switch (command) {
-        case DAEMON_COMMAND_STATUS:
-            snprintf(status, sizeof(status), "daemon=%ld target=%ld period_ms=%d\n",
-                     (long)getpid(), (long)state->watch.targetPid, state->periodMs);
-            payload = status;
-            break;
-        case DAEMON_COMMAND_SET_PERIOD: {
-            int64_t now = monotonicMilliseconds();
-            if (now == -1) {
-                result = DAEMON_REPLY_FAILED;
-                break;
-            }
-            state->periodMs = (int)request.argument;
-            state->nextSample = now + state->periodMs;
-            break;
-        }
-        case DAEMON_COMMAND_DIFF:
-            startDiffReply(&state->watch, client, request.argument);
-            return;
-        case DAEMON_COMMAND_SET_PID: {
-            if ((pid_t)request.argument == state->watch.targetPid)
-                break;
-
-            CwdWatch next = {0};
-            if (startWatch(&next, (pid_t)request.argument) == -1) {
-                closeCwd(&next);
-                result = DAEMON_REPLY_FAILED;
-                break;
-            }
-            closeCwd(&state->watch);
-            state->watch = next;
-            state->nextSample = 0;
-            break;
-        }
-        case DAEMON_COMMAND_STOP:
-            state->stopping = true;
-            break;
-        default:
-            result = DAEMON_REPLY_UNKNOWN_COMMAND;
-            break;
-    }
-    sendControlReply(client->fd, result, payload);
-}
-
-static void sendControlReply(int fd, DaemonReplyCode code, const char *payload)
-{
-    uint8_t reply[DAEMON_REPLY_CAPACITY];
-    size_t payloadLength = payload != NULL ? strlen(payload) : 0;
-    if (payloadLength >= sizeof(reply))
-        return;
-
-    reply[0] = (uint8_t)code;
-    if (payloadLength > 0)
-        memcpy(reply + 1, payload, payloadLength);
-
-    sendControlBytes(fd, reply, 1 + payloadLength);
-}
-
-static int sendControlBytes(int fd, const uint8_t *bytes, size_t length)
-{
-    size_t sent = 0;
-    while (sent < length) {
-        ssize_t count = send(fd, bytes + sent, length - sent, MSG_NOSIGNAL);
-        if (count == -1 && errno == EINTR)
-            continue;
-        if (count <= 0)
-            return -1;
-        sent += (size_t)count;
-    }
-    return 0;
-}
-
-static void startDiffReply(const CwdWatch *watch, ControlClient *client, uint32_t sampleCount)
-{
-    size_t firstSample = watch->sampleCount > sampleCount ? watch->sampleCount - sampleCount : 0;
-    off_t start = firstSample > 0 ? watch->sampleEnds[firstSample - 1] : 0;
-    off_t end = watch->sampleCount > 0 ? watch->sampleEnds[watch->sampleCount - 1] : 0;
-    uint64_t encodedLength = htobe64((uint64_t)(end - start));
-    uint8_t header[1 + sizeof(encodedLength)] = { DAEMON_REPLY_OK };
-    memcpy(header + 1, &encodedLength, sizeof(encodedLength));
-
-    if (sendControlBytes(client->fd, header, sizeof(header)) == 0) {
-        client->diffOffset = start;
-        client->diffEnd = end;
-    }
-}
-
-static bool sendDiffChunk(const CwdWatch *watch, ControlClient *client)
-{
-    char buffer[BUFSIZ];
-    off_t remaining = client->diffEnd - client->diffOffset;
-    size_t length = remaining < (off_t)sizeof(buffer) ? (size_t)remaining : sizeof(buffer);
-    ssize_t count = pread(fileno(watch->journal), buffer, length, client->diffOffset);
-    if (count <= 0)
-        return count == -1 && errno == EINTR;
-
-    ssize_t sent = send(client->fd, buffer, (size_t)count, MSG_NOSIGNAL);
-    if (sent <= 0)
-        return sent == -1 && (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK);
-
-    client->diffOffset += sent;
-    int64_t now = monotonicMilliseconds();
-    if (now == -1)
-        return false;
-    client->deadline = now + CONTROL_CLIENT_TIMEOUT_MS;
-    return client->diffOffset < client->diffEnd;
+    return control->stopping ? 0 : -1;
 }
 
 static int openCopyDirectories(CwdWatch *watch, DIR **pending)

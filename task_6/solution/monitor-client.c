@@ -1,5 +1,6 @@
-#include "daemon-control.h"
-#include "daemonCommands.h"
+#include "monitor-client.h"
+#include "monitor-protocol.h"
+#include "common/daemon/daemonCommands.h"
 
 #include <arpa/inet.h>
 #include <endian.h>
@@ -14,21 +15,21 @@
 #include <unistd.h>
 
 static const DaemonCommandEntry commands[] = {
-    {"STATUS", DAEMON_COMMAND_STATUS},
-    {"SET_PERIOD", DAEMON_COMMAND_SET_PERIOD},
-    {"DIFF", DAEMON_COMMAND_DIFF},
-    {"SET_PID", DAEMON_COMMAND_SET_PID},
-    {"STOP", DAEMON_COMMAND_STOP}
+    {"STATUS", MONITOR_COMMAND_STATUS},
+    {"SET_PERIOD", MONITOR_COMMAND_SET_PERIOD},
+    {"DIFF", MONITOR_COMMAND_DIFF},
+    {"SET_PID", MONITOR_COMMAND_SET_PID},
+    {"STOP", MONITOR_COMMAND_STOP}
 };
 
-static int parseCommand(const char *command, DaemonRequest *request);
-static int sendRequest(int fd, DaemonRequest request);
-static int readCommandReply(int fd, DaemonCommand command);
+static int parseCommand(const char *command, MonitorRequest *request);
+static int sendRequest(int fd, MonitorRequest request);
+static int readCommandReply(int fd, MonitorCommand command);
 static int readDiffReply(FILE *stream);
 
-int sendDaemonCommand(const char *socketPath, const char *command)
+int sendMonitorCommand(const char *socketPath, const char *command)
 {
-    DaemonRequest request;
+    MonitorRequest request;
     if (parseCommand(command, &request) == -1)
         return -1;
 
@@ -52,14 +53,14 @@ int sendDaemonCommand(const char *socketPath, const char *command)
     } else if (connect(fd, (const struct sockaddr *)&addr, sizeof(addr)) == -1) {
         perror(socketPath);
     } else if (sendRequest(fd, request) == 0) {
-        return readCommandReply(fd, (DaemonCommand)request.code);
+        return readCommandReply(fd, (MonitorCommand)request.code);
     }
 
     close(fd);
     return -1;
 }
 
-static int parseCommand(const char *command, DaemonRequest *request)
+static int parseCommand(const char *command, MonitorRequest *request)
 {
     const DaemonCommandEntry *entry = NULL;
     size_t nameLength = strcspn(command, " \t");
@@ -75,17 +76,18 @@ static int parseCommand(const char *command, DaemonRequest *request)
         return -1;
     }
 
-    *request = (DaemonRequest){ .code = (uint8_t)entry->code };
+    MonitorCommand code = (MonitorCommand)entry->code;
+    *request = (MonitorRequest){ .code = (uint8_t)code };
     const char *argument = command + nameLength;
     argument += strspn(argument, " \t");
     if (*argument == '\0') {
-        if (entry->code == DAEMON_COMMAND_DIFF) {
+        if (code == MONITOR_COMMAND_DIFF) {
             request->argument = 1;
             return 0;
         }
-        if (!daemonCommandHasArgument(entry->code))
+        if (!monitorCommandHasArgument(code))
             return 0;
-    } else if (daemonCommandHasArgument(entry->code) && *argument >= '0' && *argument <= '9') {
+    } else if (monitorCommandHasArgument(code) && *argument >= '0' && *argument <= '9') {
         char *end;
         errno = 0;
         unsigned long value = strtoul(argument, &end, 10);
@@ -100,12 +102,12 @@ static int parseCommand(const char *command, DaemonRequest *request)
     return -1;
 }
 
-static int sendRequest(int fd, DaemonRequest request)
+static int sendRequest(int fd, MonitorRequest request)
 {
     uint8_t bytes[1 + sizeof(uint32_t)];
     bytes[0] = request.code;
     size_t length = 1;
-    if (daemonCommandHasArgument((DaemonCommand)request.code)) {
+    if (monitorCommandHasArgument((MonitorCommand)request.code)) {
         uint32_t argument = htonl(request.argument);
         memcpy(bytes + length, &argument, sizeof(argument));
         length += sizeof(argument);
@@ -125,7 +127,7 @@ static int sendRequest(int fd, DaemonRequest request)
     return 0;
 }
 
-static int readCommandReply(int fd, DaemonCommand command)
+static int readCommandReply(int fd, MonitorCommand command)
 {
     FILE *stream = fdopen(fd, "r");
     if (stream == NULL) {
@@ -134,29 +136,29 @@ static int readCommandReply(int fd, DaemonCommand command)
         return -1;
     }
 
-    char reply[DAEMON_REPLY_CAPACITY];
+    char reply[MONITOR_REPLY_CAPACITY];
     int result = -1;
     int code = fgetc(stream);
     switch (code) {
-        case DAEMON_REPLY_OK:
-            if (command == DAEMON_COMMAND_STATUS) {
+        case MONITOR_REPLY_OK:
+            if (command == MONITOR_COMMAND_STATUS) {
                 if (fgets(reply, sizeof(reply), stream) == NULL || strchr(reply, '\n') == NULL)
                     fprintf(stderr, "No complete status from the monitor\n");
                 else if (printf("OK %s", reply) >= 0)
                     result = 0;
-            } else if (command == DAEMON_COMMAND_DIFF) {
+            } else if (command == MONITOR_COMMAND_DIFF) {
                 result = readDiffReply(stream);
             } else {
                 result = puts("OK") == EOF ? -1 : 0;
             }
             break;
-        case DAEMON_REPLY_UNKNOWN_COMMAND:
+        case MONITOR_REPLY_UNKNOWN_COMMAND:
             fprintf(stderr, "Monitor rejected the command\n");
             break;
-        case DAEMON_REPLY_INVALID_ARGUMENT:
+        case MONITOR_REPLY_INVALID_ARGUMENT:
             fprintf(stderr, "Monitor rejected the argument\n");
             break;
-        case DAEMON_REPLY_FAILED:
+        case MONITOR_REPLY_FAILED:
             fprintf(stderr, "Monitor could not execute the command\n");
             break;
         case EOF:
