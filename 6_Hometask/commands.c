@@ -11,14 +11,14 @@
 #include "commands.h"
 #include "backup.h"
 
-const char COMMAND_HELP[] = "Commands: diff | history K [AGO] | period MS | pid PID | stop";
+const char *const COMMAND_HELP = "Commands: diff | history K [AGO] | period MS | pid PID | stop";
 
 bool parseNumber(const char *text, long minimum, long *value) {
     assert(text);
     assert(value);
 
     const int decimalBase = 10;
-    char *end;
+    char *end = NULL;
     errno = 0;
     long number = strtol(text, &end, decimalBase);
     if (errno != 0 || end == text || *end != '\0' ||
@@ -49,41 +49,97 @@ void printHistory(const Monitor *monitor, unsigned long count, unsigned long ago
     }
 }
 
+bool handleStopCommand(Monitor *monitor, const char *argument) {
+    assert(monitor);
+
+    if (argument) {
+        return false;
+    }
+    monitor->running = false;
+    return true;
+}
+
+bool handleDiffCommand(const Monitor *monitor, const char *argument) {
+    assert(monitor);
+
+    if (argument) {
+        return false;
+    }
+    printHistory(monitor, 1, 0);
+    return true;
+}
+
+bool handleHistoryCommand(const Monitor *monitor, const char *countArgument,
+                          const char *offsetArgument, const char *extraArgument) {
+    assert(monitor);
+
+    long sampleCount = 0;
+    long samplesAgo = 0;
+    if (!countArgument || !parseNumber(countArgument, 1, &sampleCount) ||
+        (offsetArgument && !parseNumber(offsetArgument, 0, &samplesAgo)) ||
+        extraArgument) {
+        return false;
+    }
+    printHistory(monitor, (unsigned long)sampleCount, (unsigned long)samplesAgo);
+    return true;
+}
+
+bool handlePeriodCommand(Monitor *monitor, const char *argument, const char *extraArgument) {
+    assert(monitor);
+
+    long periodMs = 0;
+    if (!argument || extraArgument || !parseNumber(argument, 1, &periodMs)) {
+        return false;
+    }
+    if (setSamplingPeriod(monitor->timerFd, periodMs)) {
+        printf("Period: %ld ms\n", periodMs);
+    }
+    return true;
+}
+
+bool handlePidCommand(Monitor *monitor, const char *argument, const char *extraArgument) {
+    assert(monitor);
+
+    long processPid = 0;
+    if (!argument || extraArgument || !parseNumber(argument, 1, &processPid)) {
+        return false;
+    }
+    if (setMonitoredPid(monitor, processPid)) {
+        printf("PID: %ld\n", processPid);
+    }
+    return true;
+}
+
 void handleCommand(Monitor *monitor, char *line) {
     assert(monitor);
     assert(line);
 
-    const char *spaces = " \t\r";
-    char *name = strtok(line, spaces);
-    if (!name) {
+    const char *delimiters = " \t\r";
+    char *commandName = strtok(line, delimiters);
+    if (!commandName) {
         return;
     }
 
-    char *arg = strtok(NULL, spaces);
-    char *offset = strtok(NULL, spaces);
-    long value;
-    bool validValue = arg && parseNumber(arg, 1, &value);
-    long ago = 0;
+    char *firstArgument = strtok(NULL, delimiters);
+    char *secondArgument = strtok(NULL, delimiters);
+    char *extraArgument = strtok(NULL, delimiters);
+    bool validCommand = false;
 
-    if (!strcmp(name, "stop") && !arg) {
-        monitor->running = false;
-    } else if (!strcmp(name, "diff") && !arg) {
-        printHistory(monitor, 1, 0);
-    } else if (!strcmp(name, "history") && validValue &&
-               (!offset || parseNumber(offset, 0, &ago)) && !strtok(NULL, spaces)) {
-        printHistory(monitor, (unsigned long)value, (unsigned long)ago);
-    } else if (!strcmp(name, "period") && !offset && validValue) {
-        if (setSamplingPeriod(monitor->timerFd, value)) {
-            printf("Period: %ld ms\n", value);
-        }
-    } else if (!strcmp(name, "pid") && !offset && validValue) {
-        if (setMonitoredPid(monitor, value)) {
-            printf("PID: %ld\n", value);
-        }
-    } else {
-        puts(COMMAND_HELP);
+    if (strcmp(commandName, "stop") == 0) {
+        validCommand = handleStopCommand(monitor, firstArgument);
+    } else if (strcmp(commandName, "diff") == 0) {
+        validCommand = handleDiffCommand(monitor, firstArgument);
+    } else if (strcmp(commandName, "history") == 0) {
+        validCommand = handleHistoryCommand(monitor, firstArgument, secondArgument, extraArgument);
+    } else if (strcmp(commandName, "period") == 0) {
+        validCommand = handlePeriodCommand(monitor, firstArgument, secondArgument);
+    } else if (strcmp(commandName, "pid") == 0) {
+        validCommand = handlePidCommand(monitor, firstArgument, secondArgument);
     }
 
+    if (!validCommand) {
+        puts(COMMAND_HELP);
+    }
     fflush(stdout);
 }
 
@@ -91,8 +147,9 @@ ssize_t readCommands(Monitor *monitor, int fd, CommandBuffer *input) {
     assert(monitor);
     assert(input);
 
-    char buffer[COMMAND_LINE_SIZE];
+    char buffer[COMMAND_LINE_SIZE] = {0};
     ssize_t size = read(fd, buffer, sizeof(buffer));
+
     for (ssize_t i = 0; i < size && monitor->running; ++i) {
         if (buffer[i] == '\n') {
             if (input->length < sizeof(input->line)) {

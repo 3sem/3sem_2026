@@ -34,7 +34,9 @@ typedef enum errorCode_t {
 } errorCode_t;
 
 static const long DEFAULT_PERIOD_MS = 1000;
+
 static const long NS_PER_MILLISECOND = 1000000L;
+
 static const mode_t PRIVATE_FILE_MODE = 0600;
 
 #endif

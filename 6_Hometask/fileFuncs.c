@@ -60,8 +60,8 @@ errorCode_t copyStream(FILE *source, FILE *destination) {
     assert(destination);
 
     enum { FILE_BUFFER_SIZE = 8192 };
-    char buffer[FILE_BUFFER_SIZE];
-    size_t size;
+    char buffer[FILE_BUFFER_SIZE] = {0};
+    size_t size = 0;
     while ((size = fread(buffer, 1, sizeof(buffer), source)) > 0) {
         if (fwrite(buffer, 1, size, destination) != size) {
             perror("fwrite");
@@ -120,10 +120,10 @@ errorCode_t printFile(const char *path) {
 errorCode_t getProcessWorkingDir(long pid, char *path) {
     assert(path);
 
-    char link[PATH_MAX];
+    char link[PATH_MAX] = {0};
     snprintf(link, sizeof(link), "/proc/%ld/cwd", pid);
 
-    char cwd[PATH_MAX];
+    char cwd[PATH_MAX] = {0};
     ssize_t length = readlink(link, cwd, sizeof(cwd));
 
     if (length == -1) {
@@ -146,7 +146,7 @@ errorCode_t getProcessWorkingDir(long pid, char *path) {
 errorCode_t saveProcessStat(long pid, const char *backupPath) {
     assert(backupPath);
 
-    char source[PATH_MAX], destination[PATH_MAX];
+    char source[PATH_MAX] = {0}, destination[PATH_MAX] = {0};
     snprintf(source, sizeof(source), "/proc/%ld/stat", pid);
 
     errorCode_t error = expandPath(destination, backupPath, "process.stat");

@@ -19,7 +19,7 @@ int main(int argc, char **argv) {
         option = getopt(argc, argv, "di");
     }
 
-    long pid;
+    long pid = 0;
     if (option != -1 || argc - optind != 2 || !parseNumber(argv[optind], 1, &pid)) {
         fprintf(stderr, "Usage: %s [-i|-d] <pid> <new_backup_dir>\n", argv[0]);
         return EXIT_FAILURE;

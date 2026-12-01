@@ -36,7 +36,7 @@ bool getSourceDirectory(const Monitor *monitor, long pid, char *path) {
 bool setMonitoredPid(Monitor *monitor, long pid) {
     assert(monitor);
 
-    char path[PATH_MAX];
+    char path[PATH_MAX] = {0};
     if (!getSourceDirectory(monitor, pid, path) ||
         saveProcessStat(pid, monitor->backupPath) != errSUCCESS) {
         return false;
@@ -48,6 +48,7 @@ bool setMonitoredPid(Monitor *monitor, long pid) {
 
 bool setSamplingPeriod(int timerFd, long milliseconds) {
     const long millisecondsPerSecond = 1000;
+
     struct itimerspec timer = {0};
     timer.it_value.tv_sec = milliseconds / millisecondsPerSecond;
     timer.it_value.tv_nsec = (milliseconds % millisecondsPerSecond) *
@@ -65,13 +66,13 @@ bool takeSample(Monitor *monitor) {
     assert(monitor);
 
     const long noPid = 0;
-    uint64_t ticks;
+    uint64_t ticks = 0;
     if (read(monitor->timerFd, &ticks, sizeof(ticks)) != (ssize_t)sizeof(ticks) ||
         monitor->pid == noPid) {
         return true;
     }
 
-    char source[PATH_MAX];
+    char source[PATH_MAX] = {0};
     if (!getSourceDirectory(monitor, monitor->pid, source)) {
         fprintf(stderr, "Sampling paused. Use pid PID to continue.\n");
         monitor->pid = noPid;
@@ -95,6 +96,7 @@ int monitorLoop(Monitor *monitor, int commandFd, int signalFd, bool isDaemonMode
         [SIGNALS] = {.fd = signalFd, .events = POLLIN},
         [TERMINAL] = {.fd = isDaemonMode ? -1 : STDIN_FILENO, .events = POLLIN},
     };
+
     CommandBuffer commands = {0};
     CommandBuffer terminal = {0};
 
@@ -107,7 +109,14 @@ int monitorLoop(Monitor *monitor, int commandFd, int signalFd, bool isDaemonMode
             return EXIT_FAILURE;
         }
         if (fds[SIGNALS].revents & POLLIN) {
-            break;
+            struct signalfd_siginfo signalInfo = {0};
+            if (read(signalFd, &signalInfo, sizeof(signalInfo)) != sizeof(signalInfo)) {
+                perror("read signal");
+                return EXIT_FAILURE;
+            }
+            if (signalInfo.ssi_signo == SIGINT || signalInfo.ssi_signo == SIGTERM) {
+                break;
+            }
         }
         if (fds[COMMANDS].revents & POLLIN) {
             readCommands(monitor, commandFd, &commands);
@@ -121,18 +130,19 @@ int monitorLoop(Monitor *monitor, int commandFd, int signalFd, bool isDaemonMode
             return EXIT_FAILURE;
         }
     }
+
     return EXIT_SUCCESS;
 }
 
 int startMonitor(Monitor *monitor, bool isDaemonMode) {
     assert(monitor);
 
-    char fifoPath[PATH_MAX];
+    char fifoPath[PATH_MAX] = {0};
     if (expandPath(fifoPath, monitor->backupPath, "control.fifo") != errSUCCESS) {
         return EXIT_FAILURE;
     }
 
-    sigset_t signals;
+    sigset_t signals = {0};
     sigemptyset(&signals);
     sigaddset(&signals, SIGINT);
     sigaddset(&signals, SIGTERM);
@@ -171,18 +181,68 @@ int startMonitor(Monitor *monitor, bool isDaemonMode) {
     return result;
 }
 
+bool saveDaemonPid(const char *backupPath) {
+    assert(backupPath);
+
+    char pidPath[PATH_MAX] = {0};
+    if (expandPath(pidPath, backupPath, "monitor.pid") != errSUCCESS) {
+        return false;
+    }
+
+    FILE *file = fopen(pidPath, "w");
+    if (!file) {
+        perror(pidPath);
+        return false;
+    }
+    bool written = fprintf(file, "%ld\n", (long)getpid()) >= 0;
+    if (fclose(file) == EOF || !written) {
+        perror(pidPath);
+        return false;
+    }
+    return true;
+}
+
 bool detachDaemon(const char *backupPath) {
     assert(backupPath);
 
-    char logPath[PATH_MAX];
+    char logPath[PATH_MAX] = {0};
     if (expandPath(logPath, backupPath, "monitor.log") != errSUCCESS) {
         return false;
     }
 
-    if (signal(SIGHUP, SIG_IGN) == SIG_ERR ||
-        close_range(STDERR_FILENO + 1, UINT_MAX, 0) == -1) {
-        perror("daemon setup");
+    if (signal(SIGHUP, SIG_IGN) == SIG_ERR) {
+        perror("signal");
         return false;
+    }
+
+    fflush(NULL);
+    pid_t pid = fork();
+    if (pid == -1) {
+        perror("fork");
+        return false;
+    }
+    if (pid > 0) {
+        _exit(EXIT_SUCCESS);
+    }
+
+    const mode_t privateUmask = 0077;
+    umask(privateUmask);
+    if (setsid() == -1) {
+        perror("setsid");
+        return false;
+    }
+    if (chdir("/") == -1) {
+        perror("chdir");
+        return false;
+    }
+
+    long maxFd = sysconf(_SC_OPEN_MAX);
+    if (maxFd == -1) {
+        perror("sysconf");
+        return false;
+    }
+    for (long fd = STDERR_FILENO + 1; fd < maxFd; ++fd) {
+        close((int)fd);
     }
 
     if (!freopen(logPath, "a", stdout) || !freopen(logPath, "a", stderr)) {
@@ -190,11 +250,11 @@ bool detachDaemon(const char *backupPath) {
         return false;
     }
 
-    if (freopen("/dev/null", "r", stdin) == NULL || daemon(0, 1) == -1) {
-        perror("daemon");
+    if (!freopen("/dev/null", "r", stdin)) {
+        perror("/dev/null");
         return false;
     }
-    return true;
+    return saveDaemonPid(backupPath);
 }
 
 int runMonitor(long pid, const char *backupPath, bool isDaemonMode) {
@@ -202,7 +262,7 @@ int runMonitor(long pid, const char *backupPath, bool isDaemonMode) {
 
     const mode_t privateUmask = 0077;
     Monitor monitor = {.pid = pid, .running = true};
-    char processWorkingDir[PATH_MAX];
+    char processWorkingDir[PATH_MAX] = {0};
     umask(privateUmask);
 
     if (getProcessWorkingDir(pid, processWorkingDir) != errSUCCESS ||
@@ -213,5 +273,12 @@ int runMonitor(long pid, const char *backupPath, bool isDaemonMode) {
         return EXIT_FAILURE;
     }
 
-    return startMonitor(&monitor, isDaemonMode);
+    int result = startMonitor(&monitor, isDaemonMode);
+    if (isDaemonMode) {
+        char pidPath[PATH_MAX] = {0};
+        if (expandPath(pidPath, monitor.backupPath, "monitor.pid") == errSUCCESS) {
+            unlink(pidPath);
+        }
+    }
+    return result;
 }
