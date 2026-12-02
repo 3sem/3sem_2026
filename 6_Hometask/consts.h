@@ -32,6 +32,7 @@ typedef enum errorCode_t {
     errREALPATH,
     errBACKUP_LOCATION,
     errRMDIR,
+    errALLOC,
 } errorCode_t;
 
 static const long DEFAULT_PERIOD_MS = 1000;

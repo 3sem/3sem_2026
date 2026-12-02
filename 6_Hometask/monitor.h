@@ -4,12 +4,15 @@
 #include <limits.h>
 #include <stdbool.h>
 
+#include "backup.h"
+
 typedef struct {
     char backupPath[PATH_MAX];
     long pid;
     unsigned long sampleNumber;
     int timerFd;
     bool running;
+    FileState *files;
 } Monitor;
 
 bool getSourceDirectory(const Monitor *monitor, long pid, char *path);

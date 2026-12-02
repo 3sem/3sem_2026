@@ -23,7 +23,58 @@ static const char *const SAMPLES_DIR = "samples";
 static const char *const INITIAL_DIR = "initial";
 static const char *const OLD_DIR = "old";
 
-errorCode_t backupEntry(const char *source, const char *destination) {
+const FileState *findFileState(const FileState *files, const char *path) {
+    assert(path);
+
+    for (const FileState *file = files; file; file = file->next) {
+        if (!strcmp(file->path, path)) {
+            return file;
+        }
+    }
+    return NULL;
+}
+
+bool isFileUnchanged(const FileState *previous, const struct stat *info) {
+    assert(previous);
+    assert(info);
+
+    return previous && previous->info.st_size == info->st_size &&
+           previous->info.st_mtim.tv_sec == info->st_mtim.tv_sec &&
+           previous->info.st_mtim.tv_nsec == info->st_mtim.tv_nsec;
+}
+
+errorCode_t rememberFile(BackupState *state, const char *path, const struct stat *info) {
+    assert(state);
+    assert(path);
+    assert(info);
+
+    FileState *file = calloc(1, sizeof(*file));
+    if (!file) {
+        perror("calloc");
+        return errALLOC;
+    }
+    file->path = strdup(path);
+    if (!file->path) {
+        perror("strdup");
+        free(file);
+        return errALLOC;
+    }
+    file->info = *info;
+    file->next = state->currentFiles;
+    state->currentFiles = file;
+    return errSUCCESS;
+}
+
+void freeFileStates(FileState *files) {
+    while (files) {
+        FileState *next = files->next;
+        free(files->path);
+        free(files);
+        files = next;
+    }
+}
+
+errorCode_t backupEntry(const char *source, const char *destination, BackupState *state) {
     assert(source);
     assert(destination);
 
@@ -33,15 +84,34 @@ errorCode_t backupEntry(const char *source, const char *destination) {
         return errLSTAT;
     }
     if (S_ISDIR(info.st_mode)) {
-        return backupDir(source, destination);
+        return backupDir(source, destination, state);
     }
     if (S_ISREG(info.st_mode)) {
+        if (state) {
+            errorCode_t error = rememberFile(state, source, &info);
+            if (error != errSUCCESS) {
+                return error;
+            }
+            const FileState *previous = findFileState(state->previousFiles, source);
+            if (isFileUnchanged(previous, &info)) {
+                char previousPath[PATH_MAX] = {0};
+                const char *relativePath = source + strlen(state->sourceDir);
+                if (*relativePath == '/') {
+                    ++relativePath;
+                }
+                error = expandPath(previousPath, state->previousDir, relativePath);
+                if (error != errSUCCESS) {
+                    return error;
+                }
+                return cpFile(previousPath, destination);
+            }
+        }
         return cpFile(source, destination);
     }
     return errSUCCESS;
 }
 
-errorCode_t backupDir(const char *source, const char *destination) {
+errorCode_t backupDir(const char *source, const char *destination, BackupState *state) {
     assert(source);
     assert(destination);
 
@@ -73,7 +143,7 @@ errorCode_t backupDir(const char *source, const char *destination) {
             error = expandPath(to, destination, name);
         }
         if (error == errSUCCESS) {
-            error = backupEntry(from, to);
+            error = backupEntry(from, to, state);
         }
     }
     if (closedir(dir) == -1) {
@@ -86,7 +156,7 @@ errorCode_t backupDir(const char *source, const char *destination) {
 }
 
 errorCode_t backupSubdir(const char *srcDir, const char *backupPath,
-                                const char *subDirName) {
+                         const char *subDirName, BackupState *state) {
     assert(srcDir);
     assert(backupPath);
     assert(subDirName);
@@ -96,7 +166,7 @@ errorCode_t backupSubdir(const char *srcDir, const char *backupPath,
     if (error != errSUCCESS) {
         return error;
     }
-    return backupDir(srcDir, backupSubdirPath);
+    return backupDir(srcDir, backupSubdirPath, state);
 }
 
 errorCode_t backupPrevious(const char *backupPath) {
@@ -108,7 +178,7 @@ errorCode_t backupPrevious(const char *backupPath) {
         return error;
     }
 
-    return backupSubdir(initial, backupPath, PREVIOUS_DIR);
+    return backupSubdir(initial, backupPath, PREVIOUS_DIR, NULL);
 }
 
 errorCode_t makeSamplesDir (const char *backupPath) {
@@ -123,10 +193,12 @@ errorCode_t makeSamplesDir (const char *backupPath) {
     return makeDirectory(samplesPath);
 }
 
-errorCode_t initBackup(const char *srcDir, const char *backupPath, char *absBackupPath) {
+errorCode_t initBackup(const char *srcDir, const char *backupPath, char *absBackupPath,
+                       FileState **files) {
     assert(srcDir);
     assert(backupPath);
     assert(absBackupPath);
+    assert(files);
 
     errorCode_t error = makeDirectory(backupPath);
     if (error != errSUCCESS) {
@@ -148,11 +220,17 @@ errorCode_t initBackup(const char *srcDir, const char *backupPath, char *absBack
         return error;
     }
 
-    error = backupSubdir(srcDir, absBackupPath, INITIAL_DIR);
+    BackupState state = {.sourceDir = srcDir};
+    error = backupSubdir(srcDir, absBackupPath, INITIAL_DIR, &state);
+    if (error == errSUCCESS) {
+        error = backupPrevious(absBackupPath);
+    }
     if (error != errSUCCESS) {
+        freeFileStates(state.currentFiles);
         return error;
     }
-    return backupPrevious(absBackupPath);
+    *files = state.currentFiles;
+    return errSUCCESS;
 }
 
 errorCode_t samplePath(char *path, const char *backupPath, unsigned long sampleNum,
@@ -281,9 +359,11 @@ errorCode_t replacePrevious(const char *previous, const char *next, const char *
     return errSUCCESS;
 }
 
-errorCode_t saveSample(const char *srcDir, const char *backupPath, unsigned long sampleNum) {
+errorCode_t saveSample(const char *srcDir, const char *backupPath, unsigned long sampleNum,
+                       FileState **files) {
     assert(srcDir);
     assert(backupPath);
+    assert(files);
 
     char previous[PATH_MAX] = {0}, next[PATH_MAX] = {0}, old[PATH_MAX] = {0};
     char diff[PATH_MAX] = {0}, time[PATH_MAX] = {0};
@@ -296,7 +376,12 @@ errorCode_t saveSample(const char *srcDir, const char *backupPath, unsigned long
         return errLONG_PATH;
     }
 
-    errorCode_t error = backupDir(srcDir, next);
+    BackupState state = {
+        .previousFiles = *files,
+        .sourceDir = srcDir,
+        .previousDir = previous,
+    };
+    errorCode_t error = backupDir(srcDir, next, &state);
     if (error == errSUCCESS) {
         error = saveDiff(backupPath, diff);
     }
@@ -308,6 +393,7 @@ errorCode_t saveSample(const char *srcDir, const char *backupPath, unsigned long
     }
 
     if (error != errSUCCESS) {
+        freeFileStates(state.currentFiles);
         unlink(diff);
         unlink(time);
         if (removeTree(next) != errSUCCESS) {
@@ -316,6 +402,8 @@ errorCode_t saveSample(const char *srcDir, const char *backupPath, unsigned long
         return error;
     }
 
+    freeFileStates(*files);
+    *files = state.currentFiles;
     return removeTree(old);
 }
 

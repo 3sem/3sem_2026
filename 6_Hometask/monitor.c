@@ -79,7 +79,8 @@ bool takeSample(Monitor *monitor) {
         return true;
     }
 
-    if (saveSample(source, monitor->backupPath, monitor->sampleNumber + 1) != errSUCCESS) {
+    if (saveSample(source, monitor->backupPath, monitor->sampleNumber + 1,
+                   &monitor->files) != errSUCCESS) {
         return false;
     }
 
@@ -267,14 +268,17 @@ int runMonitor(long pid, const char *backupPath, bool isDaemonMode) {
     umask(privateUmask);
 
     if (getProcessWorkingDir(pid, processWorkingDir) != errSUCCESS ||
-        initBackup(processWorkingDir, backupPath, monitor.backupPath) != errSUCCESS ||
+        initBackup(processWorkingDir, backupPath, monitor.backupPath,
+                   &monitor.files) != errSUCCESS ||
         saveProcessStat(pid, monitor.backupPath) != errSUCCESS ||
         (isDaemonMode && !detachDaemon(monitor.backupPath))) {
 
+        freeFileStates(monitor.files);
         return EXIT_FAILURE;
     }
 
     int result = startMonitor(&monitor, isDaemonMode);
+    freeFileStates(monitor.files);
     if (isDaemonMode) {
         char pidPath[PATH_MAX] = {0};
         if (expandPath(pidPath, monitor.backupPath, "monitor.pid") == errSUCCESS) {
