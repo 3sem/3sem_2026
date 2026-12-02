@@ -7,11 +7,16 @@
 #include "backup.h"
 
 typedef struct {
-    char backupPath[PATH_MAX];
     long pid;
-    unsigned long sampleNumber;
-    int timerFd;
     bool running;
+    char backupPath[PATH_MAX];
+
+    unsigned long sampleNumber;
+
+    int timerFd;
+    int commandFd;
+    int signalFd;
+
     FileState *files;
 } Monitor;
 
@@ -23,7 +28,7 @@ bool setSamplingPeriod(int timerFd, long milliseconds);
 
 bool takeSample(Monitor *monitor);
 
-int monitorLoop(Monitor *monitor, int commandFd, int signalFd, bool isDaemonMode);
+int monitorLoop(Monitor *monitor, bool isDaemonMode);
 
 int createSignalFd(void);
 

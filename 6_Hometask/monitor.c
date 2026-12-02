@@ -88,14 +88,14 @@ bool takeSample(Monitor *monitor) {
     return true;
 }
 
-int monitorLoop(Monitor *monitor, int commandFd, int signalFd, bool isDaemonMode) {
+int monitorLoop(Monitor *monitor, bool isDaemonMode) {
     assert(monitor);
 
     enum { COMMANDS, TIMER, SIGNALS, TERMINAL, FD_COUNT };
     struct pollfd fds[FD_COUNT] = {
-        [COMMANDS] = {.fd = commandFd, .events = POLLIN},
+        [COMMANDS] = {.fd = monitor->commandFd, .events = POLLIN},
         [TIMER] = {.fd = monitor->timerFd, .events = POLLIN},
-        [SIGNALS] = {.fd = signalFd, .events = POLLIN},
+        [SIGNALS] = {.fd = monitor->signalFd, .events = POLLIN},
         [TERMINAL] = {.fd = isDaemonMode ? -1 : STDIN_FILENO, .events = POLLIN},
     };
 
@@ -112,7 +112,7 @@ int monitorLoop(Monitor *monitor, int commandFd, int signalFd, bool isDaemonMode
         }
         if (fds[SIGNALS].revents & POLLIN) {
             struct signalfd_siginfo signalInfo = {0};
-            if (read(signalFd, &signalInfo, sizeof(signalInfo)) != sizeof(signalInfo)) {
+            if (read(monitor->signalFd, &signalInfo, sizeof(signalInfo)) != sizeof(signalInfo)) {
                 perror("read signal");
                 return EXIT_FAILURE;
             }
@@ -121,7 +121,7 @@ int monitorLoop(Monitor *monitor, int commandFd, int signalFd, bool isDaemonMode
             }
         }
         if (fds[COMMANDS].revents & POLLIN) {
-            readCommands(monitor, commandFd, &commands);
+            readCommands(monitor, monitor->commandFd, &commands);
         }
         if (fds[TERMINAL].revents & (POLLIN | POLLHUP | POLLERR | POLLNVAL)) {
             if (readCommands(monitor, STDIN_FILENO, &terminal) <= 0) {
@@ -174,29 +174,30 @@ int startMonitor(Monitor *monitor, bool isDaemonMode) {
     if (expandPath(fifoPath, monitor->backupPath, "control.fifo") != errSUCCESS) {
         return EXIT_FAILURE;
     }
-    int commandFd = createCommandFd(fifoPath);
-    if (commandFd == -1) {
+    monitor->commandFd = createCommandFd(fifoPath);
+    if (monitor->commandFd == -1) {
         return EXIT_FAILURE;
     }
 
-    int signalFd = createSignalFd();
+    monitor->signalFd = createSignalFd();
 
     monitor->timerFd = timerfd_create(CLOCK_MONOTONIC, TFD_NONBLOCK | TFD_CLOEXEC);
 
     int result = EXIT_FAILURE;
     if (monitor->timerFd == -1) {
         perror("timerfd_create");
-    } else if (signalFd != -1 && setSamplingPeriod(monitor->timerFd, DEFAULT_PERIOD_MS)) {
+    } else if (monitor->signalFd != -1 &&
+               setSamplingPeriod(monitor->timerFd, DEFAULT_PERIOD_MS)) {
         printf("Monitoring PID %ld\n%s\n", monitor->pid, COMMAND_HELP);
         fflush(stdout);
-        result = monitorLoop(monitor, commandFd, signalFd, isDaemonMode);
+        result = monitorLoop(monitor, isDaemonMode);
     }
 
-    if (commandFd >= 0) {
-        close(commandFd);
+    if (monitor->commandFd >= 0) {
+        close(monitor->commandFd);
     }
-    if (signalFd >= 0) {
-        close(signalFd);
+    if (monitor->signalFd >= 0) {
+        close(monitor->signalFd);
     }
     if (monitor->timerFd >= 0) {
         close(monitor->timerFd);
@@ -265,7 +266,13 @@ int runMonitor(long pid, const char *backupPath, bool isDaemonMode) {
     assert(backupPath);
 
     const mode_t privateUmask = 0077;
-    Monitor monitor = {.pid = pid, .running = true};
+    Monitor monitor = {
+        .pid = pid,
+        .running = true,
+        .timerFd = -1,
+        .commandFd = -1,
+        .signalFd = -1,
+    };
     char processWorkingDir[PATH_MAX] = {0};
     umask(privateUmask);
 
