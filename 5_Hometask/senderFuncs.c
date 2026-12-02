@@ -19,8 +19,9 @@ errorCode_t parseReceiverPid(const char *text, pid_t *receiverPid) {
     errno = 0;
     long parsedPid = strtol(text, &end, 10);
     if (errno != 0 || end == text || *end != '\0' ||
-        parsedPid <= 1 || parsedPid > INT_MAX || parsedPid == getpid())
+        parsedPid <= 1 || parsedPid > INT_MAX || parsedPid == getpid()) {
         return errINVALID_PID;
+    }
 
     *receiverPid = (pid_t)parsedPid;
     return errSUCCESS;
@@ -87,12 +88,14 @@ static errorCode_t sendBlocks(int inputFd, pid_t receiverPid, const sigset_t *si
         int word = 0;
         size_t dataSize = 0;
         errorCode_t result = readNextWord(inputFd, &word, &dataSize);
-        if (result != errSUCCESS)
+        if (result != errSUCCESS) {
             return result;
+        }
 
         result = sendBlock(receiverPid, signalSet, word, dataSize);
-        if (result != errSUCCESS || dataSize == 0)
+        if (result != errSUCCESS || dataSize == 0) {
             return result;
+        }
     }
 }
 
@@ -111,7 +114,8 @@ errorCode_t sendFile(const char *fileName, pid_t receiverPid, sigset_t signalSet
         perror("Close input");
         return errCLOSE_INPUT;
     }
-    if (result == errSUCCESS)
+    if (result == errSUCCESS) {
         puts("Receiver confirmed EOF");
+    }
     return result;
 }

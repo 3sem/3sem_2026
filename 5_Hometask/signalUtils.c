@@ -3,16 +3,30 @@
 #include <assert.h>
 #include <errno.h>
 #include <stddef.h>
+#include <stdint.h>
+#include <time.h>
+
+static int64_t monotonicMilliseconds(void) {
+    struct timespec now = {0};
+    if (clock_gettime(CLOCK_MONOTONIC, &now) == -1) {
+        return -1;
+    }
+
+    return (int64_t)now.tv_sec * 1000 + now.tv_nsec / 1000000;
+}
 
 errorCode_t blockTransferSignal(sigset_t *signalSet) {
     assert(signalSet);
 
-    if (sigemptyset(signalSet) == -1)
+    if (sigemptyset(signalSet) == -1) {
         return errSIGNAL_SET_INIT;
-    if (sigaddset(signalSet, SIGRTMIN) == -1)
+    }
+    if (sigaddset(signalSet, SIGRTMIN) == -1) {
         return errSIGNAL_SET_ADD;
-    if (sigprocmask(SIG_BLOCK, signalSet, NULL) == -1)
+    }
+    if (sigprocmask(SIG_BLOCK, signalSet, NULL) == -1) {
         return errSIGNAL_BLOCK;
+    }
 
     return errSUCCESS;
 }
@@ -21,10 +35,37 @@ errorCode_t waitTransferSignal(const sigset_t *signalSet, siginfo_t *signalInfo)
     assert(signalSet);
     assert(signalInfo);
 
-    int receivedSignal = -1;
-    do {
-        receivedSignal = sigwaitinfo(signalSet, signalInfo);
-    } while (receivedSignal == -1 && errno == EINTR);
+    int64_t startedAt = monotonicMilliseconds();
+    if (startedAt == -1) {
+        return errCLOCK;
+    }
+    int64_t deadline = startedAt + SIGNAL_TIMEOUT_MS;
 
-    return receivedSignal == -1 ? errSIGNAL_WAIT : errSUCCESS;
+    for (;;) {
+        int64_t now = monotonicMilliseconds();
+        if (now == -1) {
+            return errCLOCK;
+        }
+        int64_t remaining = deadline - now;
+        if (remaining <= 0) {
+            errno = ETIMEDOUT;
+            return errTIMEOUT;
+        }
+
+        struct timespec timeout = {
+            .tv_sec = (time_t)(remaining / 1000),
+            .tv_nsec = (long)(remaining % 1000) * 1000000
+        };
+        if (sigtimedwait(signalSet, signalInfo, &timeout) != -1) {
+            return errSUCCESS;
+        }
+        if (errno == EINTR) {
+            continue;
+        }
+        if (errno == EAGAIN) {
+            errno = ETIMEDOUT;
+            return errTIMEOUT;
+        }
+        return errSIGNAL_WAIT;
+    }
 }

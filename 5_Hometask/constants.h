@@ -20,9 +20,15 @@ typedef enum errorCode {
     errCLOSE_INPUT,
     errOPEN_OUTPUT,
     errWRITE_OUTPUT,
-    errCLOSE_OUTPUT
+    errCLOSE_OUTPUT,
+    errCLOCK,
+    errTIMEOUT
 } errorCode_t;
 
-const int EOF_ACK = 0;
+static const int EOF_ACK = 0;
+
+enum {
+    SIGNAL_TIMEOUT_MS = 5000
+};
 
 #endif

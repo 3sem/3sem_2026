@@ -17,11 +17,13 @@ static errorCode_t writeAll(int outputFd, const unsigned char *data, size_t data
     size_t offset = 0;
     while (offset < dataSize) {
         ssize_t bytesWritten = write(outputFd, data + offset, dataSize - offset);
-        if (bytesWritten == -1 && errno == EINTR)
+        if (bytesWritten == -1 && errno == EINTR) {
             continue;
+        }
         if (bytesWritten <= 0) {
-            if (bytesWritten == 0)
+            if (bytesWritten == 0) {
                 errno = EIO;
+            }
             perror("Write output");
             return errWRITE_OUTPUT;
         }
@@ -68,25 +70,29 @@ static errorCode_t receiveBlock(const sigset_t *signalSet, pid_t *senderPid,
     assert(dataSize);
 
     errorCode_t result = receiveWord(signalSet, senderPid, dataSize);
-    if (result != errSUCCESS)
+    if (result != errSUCCESS) {
         return result;
+    }
     if (*dataSize < 0 || *dataSize > 4) {
         fprintf(stderr, "Invalid block size\n");
         return errINVALID_BLOCK_SIZE;
     }
-    if (*dataSize == 0)
+    if (*dataSize == 0) {
         return errSUCCESS;
+    }
 
     int word = 0;
     result = receiveWord(signalSet, senderPid, &word);
-    if (result != errSUCCESS)
+    if (result != errSUCCESS) {
         return result;
+    }
 
     unsigned char data[4] = {0};
     memcpy(data, &word, sizeof(data));
     result = writeAll(outputFd, data, (size_t)*dataSize);
-    if (result != errSUCCESS)
+    if (result != errSUCCESS) {
         return result;
+    }
 
     return sendAck(*senderPid, word);
 }
@@ -98,8 +104,9 @@ static errorCode_t receiveBlocks(const sigset_t *signalSet, int outputFd, pid_t 
     for (;;) {
         int dataSize = 0;
         errorCode_t result = receiveBlock(signalSet, senderPid, outputFd, &dataSize);
-        if (result != errSUCCESS || dataSize == 0)
+        if (result != errSUCCESS || dataSize == 0) {
             return result;
+        }
     }
 }
 
@@ -119,8 +126,9 @@ errorCode_t receiveFile(const sigset_t *signalSet, const char *fileName) {
         perror("Close output");
         return errCLOSE_OUTPUT;
     }
-    if (result != errSUCCESS)
+    if (result != errSUCCESS) {
         return result;
+    }
 
     return sendAck(senderPid, EOF_ACK);
 }
