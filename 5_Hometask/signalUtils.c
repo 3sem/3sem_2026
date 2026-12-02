@@ -31,6 +31,37 @@ errorCode_t blockTransferSignal(sigset_t *signalSet) {
     return errSUCCESS;
 }
 
+errorCode_t sendTransferSignal(pid_t receiverPid, int word) {
+    union sigval signalValue = {.sival_int = word};
+    int64_t deadline = 0;
+
+    for (;;) {
+        if (sigqueue(receiverPid, SIGRTMIN, signalValue) == 0) {
+            return errSUCCESS;
+        }
+        if (errno != EAGAIN && errno != EINTR) {
+            return errSIGNAL_SEND;
+        }
+
+        int64_t now = monotonicMilliseconds();
+        if (now == -1) {
+            return errCLOCK;
+        }
+        if (deadline == 0) {
+            deadline = now + SIGNAL_TIMEOUT_MS;
+        }
+        if (now >= deadline) {
+            errno = ETIMEDOUT;
+            return errTIMEOUT;
+        }
+
+        struct timespec delay = {.tv_nsec = SIGNAL_RETRY_NS};
+        if (nanosleep(&delay, NULL) == -1 && errno != EINTR) {
+            return errSLEEP;
+        }
+    }
+}
+
 errorCode_t waitTransferSignal(const sigset_t *signalSet, siginfo_t *signalInfo) {
     assert(signalSet);
     assert(signalInfo);

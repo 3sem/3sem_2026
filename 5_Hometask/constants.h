@@ -22,13 +22,16 @@ typedef enum errorCode {
     errWRITE_OUTPUT,
     errCLOSE_OUTPUT,
     errCLOCK,
-    errTIMEOUT
+    errTIMEOUT,
+    errSIGNAL_SEND,
+    errSLEEP
 } errorCode_t;
 
 static const int EOF_ACK = 0;
 
 enum {
-    SIGNAL_TIMEOUT_MS = 5000
+    SIGNAL_TIMEOUT_MS = 5000,
+    SIGNAL_RETRY_NS = 1000000
 };
 
 #endif

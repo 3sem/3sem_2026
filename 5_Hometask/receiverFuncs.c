@@ -55,10 +55,10 @@ static errorCode_t receiveWord(const sigset_t *signalSet, pid_t *senderPid, int 
 }
 
 static errorCode_t sendAck(pid_t senderPid, int word) {
-    union sigval replyValue = {.sival_int = word};
-    if (sigqueue(senderPid, SIGRTMIN, replyValue) == -1) {
+    errorCode_t result = sendTransferSignal(senderPid, word);
+    if (result != errSUCCESS) {
         perror("Send ACK");
-        return errSEND_ACK;
+        return result == errSIGNAL_SEND ? errSEND_ACK : result;
     }
     return errSUCCESS;
 }

@@ -67,15 +67,17 @@ static errorCode_t sendBlock(pid_t receiverPid, const sigset_t *signalSet,
                           int word, size_t dataSize) {
     assert(signalSet);
 
-    union sigval signalValue = {.sival_int = word};
-    union sigval sizeValue = {.sival_int = (int)dataSize};
-    if (sigqueue(receiverPid, SIGRTMIN, sizeValue) == -1) {
+    errorCode_t result = sendTransferSignal(receiverPid, (int)dataSize);
+    if (result != errSUCCESS) {
         perror("Send block size");
-        return errSEND_SIZE;
+        return result == errSIGNAL_SEND ? errSEND_SIZE : result;
     }
-    if (dataSize > 0 && sigqueue(receiverPid, SIGRTMIN, signalValue) == -1) {
-        perror("Send block data");
-        return errSEND_DATA;
+    if (dataSize > 0) {
+        result = sendTransferSignal(receiverPid, word);
+        if (result != errSUCCESS) {
+            perror("Send block data");
+            return result == errSIGNAL_SEND ? errSEND_DATA : result;
+        }
     }
 
     return waitForAck(signalSet, receiverPid, word);
