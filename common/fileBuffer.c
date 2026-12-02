@@ -14,7 +14,10 @@ int readFileBuffer(const char* fileName, FileBuffer* buffer)
     assert( !buffer->data && buffer->size == 0);
 
     FILE* file = fopen( fileName, "rb");
-    assert(file);
+    if (!file) {
+        perror("file open");
+        return -1;
+    }
 
     struct stat fileInfo = {0};
     if(fstat(fileno(file), &fileInfo) != 0){
@@ -23,20 +26,39 @@ int readFileBuffer(const char* fileName, FileBuffer* buffer)
         return -1;
     }
 
-    buffer->size = (size_t) fileInfo.st_size;
-
-    buffer->data = (char*) malloc(buffer->size ? buffer->size : 1);
-    assert(buffer->data);
-
-    if( fread( buffer->data, 1, buffer->size, file) != buffer->size )
-    {
-        printf("File not read!\n");
-        freeFileBuffer(buffer);
+    if (fileInfo.st_size < 0 || (uintmax_t)fileInfo.st_size > SIZE_MAX) {
+        fprintf(stderr, "Invalid file size\n");
         fclose(file);
         return -1;
     }
 
-    fclose(file);
+    size_t size = (size_t)fileInfo.st_size;
+    char *data = malloc(size ? size : 1);
+    if (!data) {
+        perror("file buffer allocation");
+        fclose(file);
+        return -1;
+    }
+
+    if (fread(data, 1, size, file) != size)
+    {
+        if (ferror(file))
+            perror("file read");
+        else
+            fprintf(stderr, "Unexpected end of input file\n");
+        free(data);
+        fclose(file);
+        return -1;
+    }
+
+    if (fclose(file) != 0) {
+        perror("file close");
+        free(data);
+        return -1;
+    }
+
+    buffer->data = data;
+    buffer->size = size;
     return 0;
 }
 

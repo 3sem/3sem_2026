@@ -29,7 +29,11 @@ int sendFile(const char* inputFileName, size_t chunkSize){
     memcpy(addr.sun_path + 1, SIGNAL_SOCKET_PATH, sizeof(SIGNAL_SOCKET_PATH) - 1);
     socklen_t addr_len = offsetof(struct sockaddr_un, sun_path) + sizeof(SIGNAL_SOCKET_PATH);
 
-    sigPrepare();
+    if (sigPrepare() == -1) {
+        perror("sigPrepare");
+        close(sock_fd);
+        return -1;
+    }
     if (connect(sock_fd, (const struct sockaddr *)&addr,  addr_len) == -1) {
         perror("connect");
         close(sock_fd);
@@ -40,7 +44,10 @@ int sendFile(const char* inputFileName, size_t chunkSize){
 
 
     FileBuffer buffer = {0};
-    if(readFileBuffer(inputFileName, &buffer) == -1) return -1;
+    if (readFileBuffer(inputFileName, &buffer) == -1) {
+        close(sock_fd);
+        return -1;
+    }
 
     pid_t receiverPid = getPeerPid(sock_fd);
     int result = sigSend(receiverPid, &buffer);
@@ -56,7 +63,6 @@ int sendFile(const char* inputFileName, size_t chunkSize){
 
 int receiveFile(const char* outputFileName, size_t chunkSize)
 {
-    (void)outputFileName;
     (void)chunkSize;
 
     int sock_fd = socket(AF_UNIX, SOCK_STREAM, 0);
@@ -75,7 +81,11 @@ int receiveFile(const char* outputFileName, size_t chunkSize)
         return -1;
     }
 
-    sigPrepare();
+    if (sigPrepare() == -1) {
+        perror("sigPrepare");
+        close(sock_fd);
+        return -1;
+    }
     if (listen(sock_fd, 1) == -1) {
         perror("listen");
         close(sock_fd);
