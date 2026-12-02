@@ -5,6 +5,6 @@
 
 #include <signal.h>
 
-ExitCode receiveFile(const sigset_t *signalSet, const char *fileName);
+errorCode_t receiveFile(const sigset_t *signalSet, const char *fileName);
 
 #endif

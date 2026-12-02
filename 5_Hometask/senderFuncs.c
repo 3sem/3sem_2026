@@ -2,6 +2,7 @@
 #include "signalUtils.h"
 #include "constants.h"
 
+#include <assert.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -10,85 +11,107 @@
 #include <stdlib.h>
 #include <unistd.h>
 
-static ExitCode parseReceiverPid(const char *text, pid_t *receiverPid)
-{
-    char *end;
+errorCode_t parseReceiverPid(const char *text, pid_t *receiverPid) {
+    assert(text);
+    assert(receiverPid);
+
+    char *end = NULL;
     errno = 0;
     long parsedPid = strtol(text, &end, 10);
     if (errno != 0 || end == text || *end != '\0' ||
         parsedPid <= 1 || parsedPid > INT_MAX || parsedPid == getpid())
-        return EXIT_INVALID_PID;
+        return errINVALID_PID;
 
     *receiverPid = (pid_t)parsedPid;
-    return EXIT_OK;
+    return errSUCCESS;
 }
 
-static ExitCode readNextWord(int inputFd, int *word, size_t *dataSize)
-{
+static errorCode_t readNextWord(int inputFd, int *word, size_t *dataSize) {
+    assert(word);
+    assert(dataSize);
+
     *word = 0;
-    ssize_t bytesRead;
+    ssize_t bytesRead = -1;
     do {
         bytesRead = read(inputFd, word, sizeof(*word));
     } while (bytesRead == -1 && errno == EINTR);
 
     if (bytesRead == -1) {
         perror("Read input");
-        return EXIT_FILE_ERROR;
+        return errREAD_INPUT;
     }
     *dataSize = (size_t)bytesRead;
-    return EXIT_OK;
+    return errSUCCESS;
 }
 
-ExitCode sendFile(const char *fileName, pid_t receiverPid, sigset_t signalSet) {
+static errorCode_t waitForAck(const sigset_t *signalSet, pid_t receiverPid, int expectedWord) {
+    assert(signalSet);
+
+    siginfo_t replyInfo = {0};
+    errorCode_t result = waitTransferSignal(signalSet, &replyInfo);
+    if (result != errSUCCESS) {
+        perror("Wait for ACK");
+        return result;
+    }
+    if (replyInfo.si_code != SI_QUEUE || replyInfo.si_pid != receiverPid ||
+        replyInfo.si_value.sival_int != expectedWord) {
+        fprintf(stderr, "Invalid ACK\n");
+        return errINVALID_ACK;
+    }
+
+    return errSUCCESS;
+}
+
+static errorCode_t sendBlock(pid_t receiverPid, const sigset_t *signalSet,
+                          int word, size_t dataSize) {
+    assert(signalSet);
+
+    union sigval signalValue = {.sival_int = word};
+    union sigval sizeValue = {.sival_int = (int)dataSize};
+    if (sigqueue(receiverPid, SIGRTMIN, sizeValue) == -1) {
+        perror("Send block size");
+        return errSEND_SIZE;
+    }
+    if (dataSize > 0 && sigqueue(receiverPid, SIGRTMIN, signalValue) == -1) {
+        perror("Send block data");
+        return errSEND_DATA;
+    }
+
+    return waitForAck(signalSet, receiverPid, word);
+}
+
+static errorCode_t sendBlocks(int inputFd, pid_t receiverPid, const sigset_t *signalSet) {
+    assert(signalSet);
+
+    for (;;) {
+        int word = 0;
+        size_t dataSize = 0;
+        errorCode_t result = readNextWord(inputFd, &word, &dataSize);
+        if (result != errSUCCESS)
+            return result;
+
+        result = sendBlock(receiverPid, signalSet, word, dataSize);
+        if (result != errSUCCESS || dataSize == 0)
+            return result;
+    }
+}
+
+errorCode_t sendFile(const char *fileName, pid_t receiverPid, sigset_t signalSet) {
+    assert(fileName);
+
     int inputFd = open(fileName, O_RDONLY);
     if (inputFd == -1) {
         perror("Open input");
-        return EXIT_FILE_ERROR;
+        return errOPEN_INPUT;
     }
 
-    ExitCode result = EXIT_OK;
-    for (;;) {
-        union sigval signalValue = {0};
-        size_t dataSize = 0;
-        if (readNextWord(inputFd, &signalValue.sival_int, &dataSize) != EXIT_OK) {
-            result = EXIT_FILE_ERROR;
-            break;
-        }
-
-        union sigval sizeValue = {.sival_int = (int)dataSize};
-        if (sigqueue(receiverPid, SIGRTMIN, sizeValue) == -1) {
-            perror("Send block size");
-            result = EXIT_SIGNAL_ERROR;
-            break;
-        }
-        if (dataSize > 0 && sigqueue(receiverPid, SIGRTMIN, signalValue) == -1) {
-            perror("Send block data");
-            result = EXIT_SIGNAL_ERROR;
-            break;
-        }
-
-        siginfo_t replyInfo;
-        if (waitTransferSignal(&signalSet, &replyInfo) == -1) {
-            perror("Wait for ACK");
-            result = EXIT_SIGNAL_ERROR;
-            break;
-        }
-        if (replyInfo.si_code != SI_QUEUE || replyInfo.si_pid != receiverPid ||
-            replyInfo.si_value.sival_int != signalValue.sival_int) {
-            fprintf(stderr, "Invalid ACK\n");
-            result = EXIT_PROTOCOL_ERROR;
-            break;
-        }
-
-        if (dataSize == 0)
-            break;
-    }
+    errorCode_t result = sendBlocks(inputFd, receiverPid, &signalSet);
 
     if (close(inputFd) == -1) {
         perror("Close input");
-        return EXIT_FILE_ERROR;
+        return errCLOSE_INPUT;
     }
-    if (result == EXIT_OK)
+    if (result == errSUCCESS)
         puts("Receiver confirmed EOF");
     return result;
 }

@@ -2,6 +2,7 @@
 #include "signalUtils.h"
 #include "constants.h"
 
+#include <assert.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
@@ -10,8 +11,9 @@
 #include <sys/types.h>
 #include <unistd.h>
 
-static ExitCode writeAll(int outputFd, const unsigned char *data, size_t dataSize)
-{
+static errorCode_t writeAll(int outputFd, const unsigned char *data, size_t dataSize) {
+    assert(data);
+
     size_t offset = 0;
     while (offset < dataSize) {
         ssize_t bytesWritten = write(outputFd, data + offset, dataSize - offset);
@@ -21,86 +23,104 @@ static ExitCode writeAll(int outputFd, const unsigned char *data, size_t dataSiz
             if (bytesWritten == 0)
                 errno = EIO;
             perror("Write output");
-            return EXIT_FILE_ERROR;
+            return errWRITE_OUTPUT;
         }
         offset += (size_t)bytesWritten;
     }
-    return EXIT_OK;
+    return errSUCCESS;
 }
 
-static ExitCode receiveBlocks(const sigset_t *signalSet, int outputFd, pid_t *senderPidOut)
-{
-    pid_t senderPid = 0;
+static errorCode_t receiveWord(const sigset_t *signalSet, pid_t *senderPid, int *word) {
+    assert(signalSet);
+    assert(senderPid);
+    assert(word);
+
+    siginfo_t signalInfo = {0};
+    errorCode_t result = waitTransferSignal(signalSet, &signalInfo);
+    if (result != errSUCCESS) {
+        perror("Wait for SIGRTMIN");
+        return result;
+    }
+    if (signalInfo.si_code != SI_QUEUE || signalInfo.si_pid <= 1 ||
+        (*senderPid != 0 && signalInfo.si_pid != *senderPid)) {
+        fprintf(stderr, "Invalid signal sender\n");
+        return errINVALID_SENDER;
+    }
+
+    *senderPid = signalInfo.si_pid;
+    *word = signalInfo.si_value.sival_int;
+    return errSUCCESS;
+}
+
+static errorCode_t sendAck(pid_t senderPid, int word) {
+    union sigval replyValue = {.sival_int = word};
+    if (sigqueue(senderPid, SIGRTMIN, replyValue) == -1) {
+        perror("Send ACK");
+        return errSEND_ACK;
+    }
+    return errSUCCESS;
+}
+
+static errorCode_t receiveBlock(const sigset_t *signalSet, pid_t *senderPid,
+                             int outputFd, int *dataSize) {
+    assert(signalSet);
+    assert(senderPid);
+    assert(dataSize);
+
+    errorCode_t result = receiveWord(signalSet, senderPid, dataSize);
+    if (result != errSUCCESS)
+        return result;
+    if (*dataSize < 0 || *dataSize > 4) {
+        fprintf(stderr, "Invalid block size\n");
+        return errINVALID_BLOCK_SIZE;
+    }
+    if (*dataSize == 0)
+        return errSUCCESS;
+
+    int word = 0;
+    result = receiveWord(signalSet, senderPid, &word);
+    if (result != errSUCCESS)
+        return result;
+
+    unsigned char data[4] = {0};
+    memcpy(data, &word, sizeof(data));
+    result = writeAll(outputFd, data, (size_t)*dataSize);
+    if (result != errSUCCESS)
+        return result;
+
+    return sendAck(*senderPid, word);
+}
+
+static errorCode_t receiveBlocks(const sigset_t *signalSet, int outputFd, pid_t *senderPid) {
+    assert(signalSet);
+    assert(senderPid);
+
     for (;;) {
-        siginfo_t signalInfo;
-        if (waitTransferSignal(signalSet, &signalInfo) == -1) {
-            perror("Wait for SIGRTMIN");
-            return EXIT_SIGNAL_ERROR;
-        }
-
-        if (signalInfo.si_code != SI_QUEUE || signalInfo.si_pid <= 1 ||
-            (senderPid != 0 && signalInfo.si_pid != senderPid)) {
-            fprintf(stderr, "Expected a queued signal from a sender\n");
-            return EXIT_PROTOCOL_ERROR;
-        }
-
-        senderPid = signalInfo.si_pid;
-        int dataSize = signalInfo.si_value.sival_int;
-        if (dataSize < 0 || dataSize > 4) {
-            fprintf(stderr, "Invalid block size\n");
-            return EXIT_PROTOCOL_ERROR;
-        }
-        if (dataSize == 0) {
-            *senderPidOut = senderPid;
-            return EXIT_OK;
-        }
-
-        if (dataSize > 0) {
-            if (waitTransferSignal(signalSet, &signalInfo) == -1) {
-                perror("Wait for block data");
-                return EXIT_SIGNAL_ERROR;
-            }
-            if (signalInfo.si_code != SI_QUEUE || signalInfo.si_pid != senderPid) {
-                fprintf(stderr, "Invalid block sender\n");
-                return EXIT_PROTOCOL_ERROR;
-            }
-        }
-
-        unsigned char data[4];
-        memcpy(data, &signalInfo.si_value.sival_int, sizeof(data));
-        if (writeAll(outputFd, data, (size_t)dataSize) != EXIT_OK)
-            return EXIT_FILE_ERROR;
-
-        union sigval replyValue = {.sival_int = signalInfo.si_value.sival_int};
-        if (sigqueue(senderPid, SIGRTMIN, replyValue) == -1) {
-            perror("Send ACK");
-            return EXIT_SIGNAL_ERROR;
-        }
-
+        int dataSize = 0;
+        errorCode_t result = receiveBlock(signalSet, senderPid, outputFd, &dataSize);
+        if (result != errSUCCESS || dataSize == 0)
+            return result;
     }
 }
 
-ExitCode receiveFile(const sigset_t *signalSet, const char *fileName)
-{
+errorCode_t receiveFile(const sigset_t *signalSet, const char *fileName) {
+    assert(signalSet);
+    assert(fileName);
+
     int outputFd = open(fileName, O_WRONLY | O_CREAT | O_EXCL, 0666);
     if (outputFd == -1) {
         perror("Open output");
-        return EXIT_FILE_ERROR;
+        return errOPEN_OUTPUT;
     }
 
     pid_t senderPid = 0;
-    ExitCode result = receiveBlocks(signalSet, outputFd, &senderPid);
+    errorCode_t result = receiveBlocks(signalSet, outputFd, &senderPid);
     if (close(outputFd) == -1) {
         perror("Close output");
-        return EXIT_FILE_ERROR;
+        return errCLOSE_OUTPUT;
     }
-    if (result != EXIT_OK)
+    if (result != errSUCCESS)
         return result;
 
-    union sigval eofReply = {.sival_int = 0};
-    if (sigqueue(senderPid, SIGRTMIN, eofReply) == -1) {
-        perror("Send EOF ACK");
-        return EXIT_SIGNAL_ERROR;
-    }
-    return EXIT_OK;
+    return sendAck(senderPid, EOF_ACK);
 }

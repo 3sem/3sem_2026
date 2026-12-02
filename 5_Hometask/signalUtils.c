@@ -1,23 +1,30 @@
 #include "signalUtils.h"
 
+#include <assert.h>
 #include <errno.h>
 #include <stddef.h>
 
-int blockTransferSignal(sigset_t *signalSet)
-{
-    if (sigemptyset(signalSet) == -1 ||
-        sigaddset(signalSet, SIGRTMIN) == -1)
-        return -1;
+errorCode_t blockTransferSignal(sigset_t *signalSet) {
+    assert(signalSet);
 
-    return sigprocmask(SIG_BLOCK, signalSet, NULL);
+    if (sigemptyset(signalSet) == -1)
+        return errSIGNAL_SET_INIT;
+    if (sigaddset(signalSet, SIGRTMIN) == -1)
+        return errSIGNAL_SET_ADD;
+    if (sigprocmask(SIG_BLOCK, signalSet, NULL) == -1)
+        return errSIGNAL_BLOCK;
+
+    return errSUCCESS;
 }
 
-int waitTransferSignal(const sigset_t *signalSet, siginfo_t *signalInfo)
-{
-    int receivedSignal;
+errorCode_t waitTransferSignal(const sigset_t *signalSet, siginfo_t *signalInfo) {
+    assert(signalSet);
+    assert(signalInfo);
+
+    int receivedSignal = -1;
     do {
         receivedSignal = sigwaitinfo(signalSet, signalInfo);
     } while (receivedSignal == -1 && errno == EINTR);
 
-    return receivedSignal;
+    return receivedSignal == -1 ? errSIGNAL_WAIT : errSUCCESS;
 }
