@@ -25,11 +25,13 @@ bool takeSample(Monitor *monitor);
 
 int monitorLoop(Monitor *monitor, int commandFd, int signalFd, bool isDaemonMode);
 
+int createSignalFd(void);
+
+int createCommandFd(const char *fifoPath);
+
 int startMonitor(Monitor *monitor, bool isDaemonMode);
 
 bool detachDaemon(const char *backupPath);
-
-bool saveDaemonPid(const char *backupPath);
 
 int runMonitor(long pid, const char *backupPath, bool isDaemonMode);
 

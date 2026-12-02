@@ -136,6 +136,37 @@ int monitorLoop(Monitor *monitor, int commandFd, int signalFd, bool isDaemonMode
     return EXIT_SUCCESS;
 }
 
+int createSignalFd(void) {
+    sigset_t signals = {0};
+    sigemptyset(&signals);
+    sigaddset(&signals, SIGINT);
+    sigaddset(&signals, SIGTERM);
+    if (sigprocmask(SIG_BLOCK, &signals, NULL) == -1) {
+        perror("sigprocmask");
+        return -1;
+    }
+    int signalFd = signalfd(-1, &signals, SFD_CLOEXEC);
+    if (signalFd == -1) {
+        perror("signalfd");
+    }
+    return signalFd;
+}
+
+int createCommandFd(const char *fifoPath) {
+    assert(fifoPath);
+
+    if (mkfifo(fifoPath, PRIVATE_FILE_MODE) == -1) {
+        perror(fifoPath);
+        return -1;
+    }
+    int commandFd = open(fifoPath, O_RDWR | O_NONBLOCK | O_CLOEXEC);
+    if (commandFd == -1) {
+        perror(fifoPath);
+        unlink(fifoPath);
+    }
+    return commandFd;
+}
+
 int startMonitor(Monitor *monitor, bool isDaemonMode) {
     assert(monitor);
 
@@ -143,28 +174,19 @@ int startMonitor(Monitor *monitor, bool isDaemonMode) {
     if (expandPath(fifoPath, monitor->backupPath, "control.fifo") != errSUCCESS) {
         return EXIT_FAILURE;
     }
-
-    sigset_t signals = {0};
-    sigemptyset(&signals);
-    sigaddset(&signals, SIGINT);
-    sigaddset(&signals, SIGTERM);
-    if (sigprocmask(SIG_BLOCK, &signals, NULL) == -1) {
-        perror("sigprocmask");
+    int commandFd = createCommandFd(fifoPath);
+    if (commandFd == -1) {
         return EXIT_FAILURE;
     }
 
-    if (mkfifo(fifoPath, PRIVATE_FILE_MODE) == -1) {
-        perror(fifoPath);
-        return EXIT_FAILURE;
-    }
+    int signalFd = createSignalFd();
+
+    monitor->timerFd = timerfd_create(CLOCK_MONOTONIC, TFD_NONBLOCK | TFD_CLOEXEC);
 
     int result = EXIT_FAILURE;
-    int commandFd = open(fifoPath, O_RDWR | O_NONBLOCK | O_CLOEXEC);
-    int signalFd = signalfd(-1, &signals, SFD_CLOEXEC);
-    monitor->timerFd = timerfd_create(CLOCK_MONOTONIC, TFD_NONBLOCK | TFD_CLOEXEC);
-    if (commandFd == -1 || signalFd == -1 || monitor->timerFd == -1) {
-        perror("monitor descriptors");
-    } else if (setSamplingPeriod(monitor->timerFd, DEFAULT_PERIOD_MS)) {
+    if (monitor->timerFd == -1) {
+        perror("timerfd_create");
+    } else if (signalFd != -1 && setSamplingPeriod(monitor->timerFd, DEFAULT_PERIOD_MS)) {
         printf("Monitoring PID %ld\n%s\n", monitor->pid, COMMAND_HELP);
         fflush(stdout);
         result = monitorLoop(monitor, commandFd, signalFd, isDaemonMode);
@@ -180,28 +202,8 @@ int startMonitor(Monitor *monitor, bool isDaemonMode) {
         close(monitor->timerFd);
     }
     unlink(fifoPath);
+
     return result;
-}
-
-bool saveDaemonPid(const char *backupPath) {
-    assert(backupPath);
-
-    char pidPath[PATH_MAX] = {0};
-    if (expandPath(pidPath, backupPath, "monitor.pid") != errSUCCESS) {
-        return false;
-    }
-
-    FILE *file = fopen(pidPath, "w");
-    if (!file) {
-        perror(pidPath);
-        return false;
-    }
-    bool written = fprintf(file, "%ld\n", (long)getpid()) >= 0;
-    if (fclose(file) == EOF || !written) {
-        perror(pidPath);
-        return false;
-    }
-    return true;
 }
 
 bool detachDaemon(const char *backupPath) {
@@ -256,7 +258,7 @@ bool detachDaemon(const char *backupPath) {
         perror("/dev/null");
         return false;
     }
-    return saveDaemonPid(backupPath);
+    return true;
 }
 
 int runMonitor(long pid, const char *backupPath, bool isDaemonMode) {
@@ -279,11 +281,5 @@ int runMonitor(long pid, const char *backupPath, bool isDaemonMode) {
 
     int result = startMonitor(&monitor, isDaemonMode);
     freeFileStates(monitor.files);
-    if (isDaemonMode) {
-        char pidPath[PATH_MAX] = {0};
-        if (expandPath(pidPath, monitor.backupPath, "monitor.pid") == errSUCCESS) {
-            unlink(pidPath);
-        }
-    }
     return result;
 }

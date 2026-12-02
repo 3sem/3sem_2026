@@ -93,7 +93,7 @@ errorCode_t backupEntry(const char *source, const char *destination, BackupState
                 return error;
             }
             const FileState *previous = findFileState(state->previousFiles, source);
-            if (isFileUnchanged(previous, &info)) {
+            if (previous && isFileUnchanged(previous, &info)) {
                 char previousPath[PATH_MAX] = {0};
                 const char *relativePath = source + strlen(state->sourceDir);
                 if (*relativePath == '/') {
@@ -103,7 +103,11 @@ errorCode_t backupEntry(const char *source, const char *destination, BackupState
                 if (error != errSUCCESS) {
                     return error;
                 }
-                return cpFile(previousPath, destination);
+                if (link(previousPath, destination) == -1) {
+                    perror(destination);
+                    return errLINK;
+                }
+                return errSUCCESS;
             }
         }
         return cpFile(source, destination);
@@ -269,7 +273,7 @@ errorCode_t saveDiff(const char *backupPath, const char *path) {
             close(output);
         }
         execlp("git", "git", "-C", backupPath, "diff", "--no-index",
-               "--no-renames", "--no-color", "--binary", "--no-ext-diff",
+               "--no-renames", "--no-color", "--no-ext-diff",
                "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/",
                "--", PREVIOUS_DIR, NEXT_DIR, (char *)NULL);
         perror("git");
