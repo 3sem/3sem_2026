@@ -247,7 +247,9 @@ bool detachDaemon(const char *backupPath) {
         return false;
     }
     for (long fd = STDERR_FILENO + 1; fd < maxFd; ++fd) {
-        close((int)fd);
+        if (fcntl((int)fd, F_GETFD) != -1) {
+            close((int)fd);
+        }
     }
 
     if (!freopen(logPath, "a", stdout) || !freopen(logPath, "a", stderr)) {
@@ -288,5 +290,10 @@ int runMonitor(long pid, const char *backupPath, bool isDaemonMode) {
 
     int result = startMonitor(&monitor, isDaemonMode);
     freeFileStates(monitor.files);
+    if (isDaemonMode) {
+        fclose(stdin);
+        fclose(stdout);
+        fclose(stderr);
+    }
     return result;
 }
