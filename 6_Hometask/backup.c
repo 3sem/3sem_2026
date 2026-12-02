@@ -272,25 +272,26 @@ errorCode_t saveDiff(const char *backupPath, const char *path) {
         if (output != STDOUT_FILENO) {
             close(output);
         }
-        execlp("git", "git", "-C", backupPath, "diff", "--no-index",
-               "--no-renames", "--no-color", "--no-ext-diff",
-               "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/",
-               "--", PREVIOUS_DIR, NEXT_DIR, (char *)NULL);
-        perror("git");
+        if (chdir(backupPath) == -1) {
+            perror(backupPath);
+            _exit(CHILD_EXEC_FAILED);
+        }
+        execlp("diff", "diff", "-ruN", "--",
+               PREVIOUS_DIR, NEXT_DIR, (char *)NULL);
+        perror("diff");
         _exit(CHILD_EXEC_FAILED);
     }
-
     if (pid == -1) {
         perror("fork");
         close(output);
         return errFORK;
     }
+
     errorCode_t error = errSUCCESS;
     if (close(output) == -1) {
         perror(path);
         error = errCLOSE;
     }
-
     int status = 0;
     while (waitpid(pid, &status, 0) == -1) {
         if (errno != EINTR) {
@@ -409,6 +410,89 @@ errorCode_t saveSample(const char *srcDir, const char *backupPath, unsigned long
     freeFileStates(*files);
     *files = state.currentFiles;
     return removeTree(old);
+}
+
+errorCode_t applyPatch(const char *directory, const char *patchPath) {
+    assert(directory);
+    assert(patchPath);
+
+    struct stat info = {0};
+    if (lstat(patchPath, &info) == -1) {
+        perror(patchPath);
+        return errLSTAT;
+    }
+    if (info.st_size == 0) {
+        return errSUCCESS;
+    }
+
+    pid_t pid = fork();
+    if (pid == -1) {
+        perror("fork");
+        return errFORK;
+    }
+    if (pid == 0) {
+        execlp("patch", "patch", "--batch", "--forward", "-p1",
+               "-d", directory, "-i", patchPath, (char *)NULL);
+        perror("patch");
+        _exit(CHILD_EXEC_FAILED);
+    }
+
+    int status = 0;
+    while (waitpid(pid, &status, 0) == -1) {
+        if (errno != EINTR) {
+            perror("waitpid");
+            return errWAITPID;
+        }
+    }
+    if (WIFEXITED(status) && WEXITSTATUS(status) == 0) {
+        return errSUCCESS;
+    }
+    fprintf(stderr, "Cannot apply patch: %s\n", patchPath);
+    return errPATCH;
+}
+
+errorCode_t restoreBackup(const char *backupPath, unsigned long number,
+                          const char *destination) {
+    assert(backupPath);
+    assert(destination);
+
+    char initial[PATH_MAX] = {0}, restored[PATH_MAX] = {0};
+    errorCode_t error = expandPath(initial, backupPath, INITIAL_DIR);
+    if (error != errSUCCESS) {
+        return error;
+    }
+    error = makeDirectory(destination);
+    if (error != errSUCCESS) {
+        return error;
+    }
+    if (!realpath(destination, restored)) {
+        perror(destination);
+        rmdir(destination);
+        return errREALPATH;
+    }
+    if (rmdir(restored) == -1) {
+        perror(restored);
+        return errRMDIR;
+    }
+    if (directoryContains(backupPath, restored) || directoryContains(restored, backupPath)) {
+        fprintf(stderr, "Restore directory must be outside the backup\n");
+        return errBACKUP_LOCATION;
+    }
+
+    error = backupDir(initial, restored, NULL);
+    for (unsigned long sample = 1; error == errSUCCESS && sample <= number; ++sample) {
+        char patchPath[PATH_MAX] = {0};
+        error = samplePath(patchPath, backupPath, sample, "diff");
+        if (error == errSUCCESS) {
+            error = applyPatch(restored, patchPath);
+        }
+    }
+    if (error != errSUCCESS) {
+        if (removeTree(restored) != errSUCCESS) {
+            fprintf(stderr, "Cannot remove incomplete restore: %s\n", restored);
+        }
+    }
+    return error;
 }
 
 errorCode_t printSample(const char *backupPath, unsigned long sampleNum) {

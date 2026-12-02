@@ -29,6 +29,9 @@ bool handlePeriodCommand(Monitor *monitor, const char *argument, const char *ext
 
 bool handlePidCommand(Monitor *monitor, const char *argument, const char *extraArgument);
 
+bool handleRestoreCommand(const Monitor *monitor, const char *numberArgument,
+                          const char *destination, const char *extraArgument);
+
 void handleCommand(Monitor *monitor, char *line);
 
 ssize_t readCommands(Monitor *monitor, int fd, CommandBuffer *input);

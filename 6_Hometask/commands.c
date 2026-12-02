@@ -12,7 +12,8 @@
 #include "backup.h"
 #include "consts.h"
 
-const char *const COMMAND_HELP = "Commands: diff | history K [AGO] | period MS | pid PID | stop";
+const char *const COMMAND_HELP =
+    "Commands: diff | history K [AGO] | period MS | pid PID | restore NUMBER DIR | stop";
 
 bool parseNumber(const char *text, long minimum, long *value) {
     assert(text);
@@ -111,6 +112,24 @@ bool handlePidCommand(Monitor *monitor, const char *argument, const char *extraA
     return true;
 }
 
+bool handleRestoreCommand(const Monitor *monitor, const char *numberArgument,
+                          const char *destination, const char *extraArgument) {
+    assert(monitor);
+
+    long number = 0;
+    if (!numberArgument || !destination || extraArgument ||
+        !parseNumber(numberArgument, MIN_SAMPLE_NUMBER, &number)) {
+        return false;
+    }
+    if ((unsigned long)number > monitor->sampleNumber) {
+        fprintf(stderr, "Sample %ld does not exist\n", number);
+    } else if (restoreBackup(monitor->backupPath, (unsigned long)number,
+                             destination) == errSUCCESS) {
+        printf("Restored sample %ld to %s\n", number, destination);
+    }
+    return true;
+}
+
 void handleCommand(Monitor *monitor, char *line) {
     assert(monitor);
     assert(line);
@@ -136,6 +155,8 @@ void handleCommand(Monitor *monitor, char *line) {
         validCommand = handlePeriodCommand(monitor, firstArgument, secondArgument);
     } else if (strcmp(commandName, "pid") == 0) {
         validCommand = handlePidCommand(monitor, firstArgument, secondArgument);
+    } else if (strcmp(commandName, "restore") == 0) {
+        validCommand = handleRestoreCommand(monitor, firstArgument, secondArgument, extraArgument);
     }
 
     if (!validCommand) {

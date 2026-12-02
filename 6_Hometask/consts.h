@@ -21,6 +21,7 @@ typedef enum errorCode_t {
     errEXEC,
     errWAITPID,
     errDIFF,
+    errPATCH,
     errUNLINK,
     errRENAME,
     errTIME,
@@ -40,6 +41,8 @@ static const long MIN_PERIOD_MS = 1;
 static const long MIN_HISTORY_COUNT = 1;
 
 static const long MIN_HISTORY_OFFSET = 0;
+
+static const long MIN_SAMPLE_NUMBER = 0;
 
 static const long NS_PER_MILLISECOND = 1000000L;
 

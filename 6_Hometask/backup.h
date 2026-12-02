@@ -55,4 +55,9 @@ errorCode_t saveSample(const char *srcDir, const char *backupPath, unsigned long
 
 errorCode_t printSample(const char *backupPath, unsigned long number);
 
+errorCode_t applyPatch(const char *directory, const char *patchPath);
+
+errorCode_t restoreBackup(const char *backupPath, unsigned long number,
+                          const char *destination);
+
 #endif
