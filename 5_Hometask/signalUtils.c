@@ -12,7 +12,8 @@ static int64_t monotonicMilliseconds(void) {
         return -1;
     }
 
-    return (int64_t)now.tv_sec * 1000 + now.tv_nsec / 1000000;
+    return (int64_t)now.tv_sec * MILLISECONDS_PER_SECOND +
+           now.tv_nsec / NANOSECONDS_PER_MILLISECOND;
 }
 
 errorCode_t blockTransferSignal(sigset_t *signalSet) {
@@ -84,8 +85,8 @@ errorCode_t waitTransferSignal(const sigset_t *signalSet, siginfo_t *signalInfo)
         }
 
         struct timespec timeout = {
-            .tv_sec = (time_t)(remaining / 1000),
-            .tv_nsec = (long)(remaining % 1000) * 1000000
+            .tv_sec = (time_t)(remaining / MILLISECONDS_PER_SECOND),
+            .tv_nsec = (long)(remaining % MILLISECONDS_PER_SECOND) * NANOSECONDS_PER_MILLISECOND
         };
         if (sigtimedwait(signalSet, signalInfo, &timeout) != -1) {
             return errSUCCESS;

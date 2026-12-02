@@ -17,9 +17,9 @@ errorCode_t parseReceiverPid(const char *text, pid_t *receiverPid) {
 
     char *end = NULL;
     errno = 0;
-    long parsedPid = strtol(text, &end, 10);
+    long parsedPid = strtol(text, &end, PID_DECIMAL_BASE);
     if (errno != 0 || end == text || *end != '\0' ||
-        parsedPid <= 1 || parsedPid > INT_MAX || parsedPid == getpid()) {
+        parsedPid < MIN_PID || parsedPid > INT_MAX || parsedPid == getpid()) {
         return errINVALID_PID;
     }
 
@@ -72,7 +72,7 @@ static errorCode_t sendBlock(pid_t receiverPid, const sigset_t *signalSet,
         perror("Send block size");
         return result == errSIGNAL_SEND ? errSEND_SIZE : result;
     }
-    if (dataSize > 0) {
+    if (dataSize != EOF_BLOCK_SIZE) {
         result = sendTransferSignal(receiverPid, word);
         if (result != errSUCCESS) {
             perror("Send block data");
@@ -95,7 +95,7 @@ static errorCode_t sendBlocks(int inputFd, pid_t receiverPid, const sigset_t *si
         }
 
         result = sendBlock(receiverPid, signalSet, word, dataSize);
-        if (result != errSUCCESS || dataSize == 0) {
+        if (result != errSUCCESS || dataSize == EOF_BLOCK_SIZE) {
             return result;
         }
     }

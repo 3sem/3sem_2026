@@ -43,8 +43,8 @@ static errorCode_t receiveWord(const sigset_t *signalSet, pid_t *senderPid, int 
         perror("Wait for SIGRTMIN");
         return result;
     }
-    if (signalInfo.si_code != SI_QUEUE || signalInfo.si_pid <= 1 ||
-        (*senderPid != 0 && signalInfo.si_pid != *senderPid)) {
+    if (signalInfo.si_code != SI_QUEUE || signalInfo.si_pid < MIN_PID ||
+        (*senderPid != UNSET_PID && signalInfo.si_pid != *senderPid)) {
         fprintf(stderr, "Invalid signal sender\n");
         return errINVALID_SENDER;
     }
@@ -73,11 +73,11 @@ static errorCode_t receiveBlock(const sigset_t *signalSet, pid_t *senderPid,
     if (result != errSUCCESS) {
         return result;
     }
-    if (*dataSize < 0 || *dataSize > 4) {
+    if (*dataSize < EOF_BLOCK_SIZE || *dataSize > SIGNAL_WORD_BYTES) {
         fprintf(stderr, "Invalid block size\n");
         return errINVALID_BLOCK_SIZE;
     }
-    if (*dataSize == 0) {
+    if (*dataSize == EOF_BLOCK_SIZE) {
         return errSUCCESS;
     }
 
@@ -87,7 +87,7 @@ static errorCode_t receiveBlock(const sigset_t *signalSet, pid_t *senderPid,
         return result;
     }
 
-    unsigned char data[4] = {0};
+    unsigned char data[sizeof(word)] = {0};
     memcpy(data, &word, sizeof(data));
     result = writeAll(outputFd, data, (size_t)*dataSize);
     if (result != errSUCCESS) {
@@ -104,7 +104,7 @@ static errorCode_t receiveBlocks(const sigset_t *signalSet, int outputFd, pid_t 
     for (;;) {
         int dataSize = 0;
         errorCode_t result = receiveBlock(signalSet, senderPid, outputFd, &dataSize);
-        if (result != errSUCCESS || dataSize == 0) {
+        if (result != errSUCCESS || dataSize == EOF_BLOCK_SIZE) {
             return result;
         }
     }
@@ -114,13 +114,13 @@ errorCode_t receiveFile(const sigset_t *signalSet, const char *fileName) {
     assert(signalSet);
     assert(fileName);
 
-    int outputFd = open(fileName, O_WRONLY | O_CREAT | O_EXCL, 0666);
+    int outputFd = open(fileName, O_WRONLY | O_CREAT | O_EXCL, OUTPUT_FILE_MODE);
     if (outputFd == -1) {
         perror("Open output");
         return errOPEN_OUTPUT;
     }
 
-    pid_t senderPid = 0;
+    pid_t senderPid = UNSET_PID;
     errorCode_t result = receiveBlocks(signalSet, outputFd, &senderPid);
     if (close(outputFd) == -1) {
         perror("Close output");

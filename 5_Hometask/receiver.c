@@ -8,8 +8,8 @@
 int main(int argc, char **argv) {
     assert(argv);
 
-    if (argc != 2) {
-        fprintf(stderr, "Usage: %s OUTPUT\n", argv[0]);
+    if (argc != RECEIVER_ARG_COUNT) {
+        fprintf(stderr, "Usage: %s OUTPUT\n", argv[PROGRAM_NAME_ARG]);
         return errINVALID_ARG;
     }
 
@@ -23,5 +23,5 @@ int main(int argc, char **argv) {
     pid_t receiverPid = getpid();
     printf("Receiver PID: %ld\n", (long)receiverPid);
 
-    return receiveFile(&signalSet, argv[1]);
+    return receiveFile(&signalSet, argv[OUTPUT_FILE_ARG]);
 }

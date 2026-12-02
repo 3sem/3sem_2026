@@ -7,13 +7,13 @@
 int main(int argc, char **argv) {
     assert(argv);
 
-    if (argc != 3) {
-        fprintf(stderr, "Usage: %s RECEIVER_PID INPUT\n", argv[0]);
+    if (argc != SENDER_ARG_COUNT) {
+        fprintf(stderr, "Usage: %s RECEIVER_PID INPUT\n", argv[PROGRAM_NAME_ARG]);
         return errINVALID_ARG;
     }
 
-    pid_t receiverPid = 0;
-    if (parseReceiverPid(argv[1], &receiverPid) != errSUCCESS) {
+    pid_t receiverPid = UNSET_PID;
+    if (parseReceiverPid(argv[RECEIVER_PID_ARG], &receiverPid) != errSUCCESS) {
         fprintf(stderr, "Invalid receiver PID\n");
         return errINVALID_PID;
     }
@@ -25,5 +25,5 @@ int main(int argc, char **argv) {
         return result;
     }
 
-    return sendFile(argv[2], receiverPid, signalSet);
+    return sendFile(argv[INPUT_FILE_ARG], receiverPid, signalSet);
 }
