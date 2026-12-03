@@ -46,7 +46,7 @@ static const int OUTPUT_FILE_MODE = 0666;
 
 static const int MILLISECONDS_PER_SECOND = 1000;
 static const int NANOSECONDS_PER_MILLISECOND = 1000000;
-static const int SIGNAL_TIMEOUT_MS = 5000;
+static const int SIGNAL_TIMEOUT_MS = 50000;
 static const int SIGNAL_RETRY_NS = 1000000;
 
 #endif
