@@ -1,0 +1,14 @@
+shm_pipe
+*.o
+*.out
+
+input.txt
+output.txt
+*.bin
+*.tmp
+
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
