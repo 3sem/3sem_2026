@@ -53,6 +53,7 @@ static void check_diff(monitors_arr_t *monitors);
 
 int main(int argc, const char **argv) {
     cmd_args_t cmd_args = check_args(argc, argv);
+    int cmd_res = 0;
 
     if (cmd_args.mode == daemon_mod) daemonize();
 
@@ -99,9 +100,14 @@ int main(int argc, const char **argv) {
             perror("poll");
             break;
         }
+            if (fds[FD_POLL_INOTIFY].revents & POLLIN) {      
 
-        if (fds[FD_POLL_INOTIFY].revents & POLLIN) {
             check_changes(monitors);
+
+            if (cmd_res == 1){
+                cmd_res = 0;
+                monitors->changes_stack->ops.clear(monitors->changes_stack, NULL);
+            }
         }
 
         if (fds[FD_POLL_SIGNAL].revents & POLLIN){
@@ -115,8 +121,8 @@ int main(int argc, const char **argv) {
         }
 
         if (sys_v_queue->sys_v_queue_ops.get_command(sys_v_queue, &command) == 1) {
-            int res = complite_command(&command, monitors, sys_v_queue);
-            if (res == 1) break;
+            cmd_res = complite_command(&command, monitors, sys_v_queue);
+            if (cmd_res == -1) break;
         }
     }
 

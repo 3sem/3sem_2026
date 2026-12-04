@@ -86,7 +86,7 @@ int get_command(sys_v_queue_t* self, command_t *command){
 
     size_t payload_size = sizeof(command_t) - sizeof(long);
 
-    ssize_t res = msgrcv(self->msqid, command, payload_size, -CMD_HIST, IPC_NOWAIT);
+    ssize_t res = msgrcv(self->msqid, command, payload_size, -NUM_CMD, IPC_NOWAIT);
 
     if (res < 0) {
         if (errno == ENOMSG) return 0;

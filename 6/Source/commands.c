@@ -7,11 +7,12 @@ static void put_new_pid     (command_t *command, monitors_arr_t *monitors, sys_v
 static void put_new_per     (command_t *command, monitors_arr_t *monitors, sys_v_queue_t *sys_v_queue);
 static void print_last_diff (command_t *command, monitors_arr_t *monitors, sys_v_queue_t *sys_v_queue);
 static void print_hist_diffs(command_t *command, monitors_arr_t *monitors, sys_v_queue_t *sys_v_queue);
+static int  undo_diffs      (command_t *command, monitors_arr_t *monitors, sys_v_queue_t *sys_v_queue);
 
 int complite_command(command_t *command, monitors_arr_t *monitors, sys_v_queue_t *sys_v_queue){
     switch (command->mtype){
         case CMD_FINISH:
-            return 1;
+            return -1;
             break;
         case CMD_GET_INFO:
             get_info(command, monitors, sys_v_queue);
@@ -28,12 +29,48 @@ int complite_command(command_t *command, monitors_arr_t *monitors, sys_v_queue_t
         case CMD_HIST:
             print_hist_diffs(command, monitors, sys_v_queue);
             break;
+        case CMD_BACK:
+            return undo_diffs(command, monitors, sys_v_queue);
+            break;
     }
 
     return 0;
 }
 
-void put_new_pid(command_t *command, monitors_arr_t *monitors, sys_v_queue_t *sys_v_queue){ //TODO free arr
+static int undo_diffs      (command_t *command, monitors_arr_t *monitors, sys_v_queue_t *sys_v_queue){\
+    char cmd[PATH_MAX];
+
+    if (monitors->diff_count <= 0) {
+        SEND_MSG("No diffs yet\n", 1);
+        return 0;
+    }
+
+    if (command->num <= 0) {
+        SEND_MSG("ERROR: count must be > 0\n", 1); 
+        return 0;
+    }
+
+    int end_idx = monitors->diff_count - command->num;
+
+    if (end_idx < 0) end_idx = 0;
+
+    for (int i = monitors->diff_count; i > end_idx; i--) {
+        snprintf(cmd, sizeof(cmd), "cd \"%s\" && patch -R -f -p4 < /tmp/daemon/dif/%d", monitors->path, i);
+        system(cmd);
+
+        snprintf(cmd, sizeof(cmd), "/tmp/daemon/dif/%d", i);
+        unlink(cmd);
+    }
+
+    snprintf(cmd, sizeof(cmd), "UNDO %d DIFFS", monitors->diff_count - end_idx);
+    monitors->diff_count = end_idx;
+
+    SEND_MSG(cmd, 1);
+
+    return 1;
+}
+
+void put_new_pid(command_t *command, monitors_arr_t *monitors, sys_v_queue_t *sys_v_queue){
     char msg[1024];
     char pathname[1024];
     char new_path[PATH_MAX];

@@ -10,6 +10,8 @@ typedef enum {
     CMD_NEW_PERIOD  = 4,
     CMD_LAST        = 5,
     CMD_HIST        = 6,
+    CMD_BACK        = 7,
+    NUM_CMD            ,
 
     daemon_ANS       = 10,
 } command_name_t;

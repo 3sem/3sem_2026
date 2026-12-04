@@ -57,12 +57,6 @@ static const changes_stack_ops default_changes_stack_ops = {
 changes_stack_t *create_changes_stack();
 void destroy_changes_stack(changes_stack_t *self);
 
-
-
-
-
-
-
 typedef struct{
     void (*check_directory)(monitors_arr_t *, const char *);
     int  (*add_monitor    )(monitors_arr_t *, const char *, const char *);

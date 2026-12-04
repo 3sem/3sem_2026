@@ -6,14 +6,15 @@
 
 char help_text[] = 
 "COMMANDS:\n"
-"\ti        :\t\tget info     \n"
-"\tnp <num> :\t\tnew pid      \n"
-"\tnt <num> :\t\tnew period   \n"
-"\tl        :\t\tlast diff    \n"
-"\thn <num> :\t\tn last diff  \n"
+"\ti        :\t\tget info      \n"
+"\tnp <num> :\t\tnew pid       \n"
+"\tnt <num> :\t\tnew period    \n"
+"\tl        :\t\tlast diff     \n"
+"\thn <num> :\t\tn last diff   \n"
 "\tf        :\t\tdestroy daemon\n"
-"\th        :\t\thelp         \n"
-"\te        :\t\texit         \n";
+"\th        :\t\thelp          \n"
+"\te        :\t\texit          \n"
+"\tbn <num> :\t\tundo n diffs  \n";
 
 int main (int argc, const char **argv) {
     printf("Connect to daemon...\n");
@@ -76,6 +77,13 @@ int main (int argc, const char **argv) {
                 continue;
             }
             command->mtype = CMD_HIST;
+        }
+        else if (!strcmp(command_name, "bn")){
+            if (sscanf(command_str, "%*s %d", &command->num) != 1){
+                printf("command err\n");
+                continue;
+            }
+            command->mtype = CMD_BACK;
         }
         else {
             printf("no such command\n");
