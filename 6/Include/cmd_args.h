@@ -4,7 +4,7 @@
 #include "monitor.h"
 
 typedef enum {
-    daemon_mod,
+    daemon_mod,   
     normal_mod,
 } run_mode_t;
 
@@ -13,7 +13,7 @@ typedef struct {
     char         path[PATH_MAX];
     run_mode_t   mode; 
 } cmd_args_t;
-
+    
 cmd_args_t check_args(int argc, const char **argv);
 
 #endif

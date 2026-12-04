@@ -15,20 +15,9 @@ typedef struct {
 struct sig {
     pid_t dest;
 
-    int buf_size_1;
-    int buf_size_2;
-    int buf_size_3;
-    int buf_size_4;
-    int end_sig;
+    int sig;
 
     sigset_t *mask;
-    sig_ops_t sig_ops;
-};
-
-void send_sig_data(signal_t *sig, void *data, int size);
-
-static const sig_ops_t default_sig_ops = {
-    .send_sig_data = send_sig_data,
 };
 
 signal_t *create_sig (pid_t dest_pid);

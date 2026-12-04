@@ -232,6 +232,7 @@ void destroy_monitors_arr(monitors_arr_t *monitors_arr){
         free(monitors_arr->monitors[monitor_i].snap_path);
         inotify_rm_watch(monitors_arr->inotify_fd, monitors_arr->monitors[monitor_i].wd);
     }
+    free(monitors_arr->path);
 
     close(monitors_arr->inotify_fd);
 
@@ -326,6 +327,11 @@ int clear_stack(changes_stack_t *self, const char *diff_name) {
     for (size_t i = 0; i < self->size; i++) {
         if (self->paths[i].change & (IN_DELETE | IN_MOVED_FROM)) {
             if (diff_name) {
+                FILE *fp = fopen(diff_name, "a");
+                if (fp) {
+                    fprintf(fp, "DELETE FILE %s\n", self->paths[i].fullpath);
+                    fclose(fp);
+                }
                 snprintf(command, sizeof(command), "diff -uN \"%s\" /dev/null >> \"%s\"",
                          self->paths[i].snappath, diff_name);
                 system(command);
@@ -333,6 +339,7 @@ int clear_stack(changes_stack_t *self, const char *diff_name) {
             unlink(self->paths[i].snappath);
         }
         else if (self->paths[i].change & (IN_MOVED_TO | IN_CLOSE_WRITE)) {
+            if (access(self->paths[i].snappath , F_OK)) goto FILE_WAS_CREATED;
             if (diff_name) {
                 snprintf(command, sizeof(command), "diff -uN \"%s\" \"%s\" >> \"%s\"",
                          self->paths[i].snappath, self->paths[i].fullpath, diff_name);
@@ -341,14 +348,20 @@ int clear_stack(changes_stack_t *self, const char *diff_name) {
             copy_file(self->paths[i].fullpath, self->paths[i].snappath);
         }
         else if (self->paths[i].change & IN_CREATE) {
+FILE_WAS_CREATED:
             if (diff_name) {
+                FILE *fp = fopen(diff_name, "a");
+                if (fp) {
+                    fprintf(fp, "CREAT FILE %s\n", self->paths[i].fullpath);
+                    fclose(fp);
+                }
                 snprintf(command, sizeof(command), "diff -uN \"%s\" \"%s\" >> \"%s\"",
                          self->paths[i].snappath, self->paths[i].fullpath, diff_name);
                 system(command);
             }
-            int fd = open(self->paths[i].snappath, O_WRONLY | O_CREAT, 0644);
-            if (fd >= 0) close(fd);
-        }
+
+            copy_file(self->paths[i].fullpath, self->paths[i].snappath);
+      }
 
         free(self->paths[i].fullpath);
         free(self->paths[i].snappath);

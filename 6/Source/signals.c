@@ -23,7 +23,6 @@ int initialize_signals() {
     sigaddset  (&read_signals, SIGINT );
     sigaddset  (&read_signals, SIGTERM);
 
-
     if (sigprocmask (SIG_BLOCK, &block_signals, NULL) < 0){
         fprintf (stderr, "Signals block error: '%s'\n", strerror (errno));
         return -1;

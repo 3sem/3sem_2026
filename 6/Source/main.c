@@ -160,7 +160,7 @@ static void check_diff(monitors_arr_t *monitors){
         }
     }
 }
-
+    
 static int daemonize() {
     pid_t pid = fork();
     if (pid < 0) {
