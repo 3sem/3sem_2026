@@ -1,0 +1,13 @@
+client
+server
+client.log
+server.log
+*.log
+build
+.vscode
+.cache
+
+# Временные файлы и тесты
+test_run/
+tmp/
+*.o
