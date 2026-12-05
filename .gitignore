@@ -1,0 +1,17 @@
+*.o
+*.d
+dir_watcher
+
+*~
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+daemon.log
+baseline/
+current/
+stage_tmp/
+patches/
+proc_info.stat
+cmd.fifo
