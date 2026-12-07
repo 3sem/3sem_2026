@@ -1,25 +1,20 @@
 CC      := gcc
-CFLAGS  := -Wall -Wextra -Werror -O2 -std=c11
-LDFLAGS := -lrt
+CFLAGS  := -Wall -Wextra -Werror -O2 -std=gnu11
 
-TARGET  := shm_pipe
-SRCS    := ipc_transfer.c rt_signals.c
+TARGET  := dir_watcher
+SRCS    := main.c watch_engine.c fs_snapshot.c cmd_channel.c daemon_utils.c
 OBJS    := $(SRCS:.c=.o)
-HDRS    := ipc_common.h shm_ring.h
+HDRS    := src_common.h watch_engine.h
 
-.PHONY: all clean test
+.PHONY: all clean
 
 all: $(TARGET)
 
 $(TARGET): $(OBJS)
-	$(CC) $(CFLAGS) -o $@ $(OBJS) $(LDFLAGS)
+	$(CC) $(CFLAGS) -o $@ $(OBJS)
 
 %.o: %.c $(HDRS)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-test: $(TARGET)
-	chmod +x verify.sh
-	./verify.sh
-
 clean:
-	rm -f $(OBJS) $(TARGET) input.txt output.txt
+	rm -f $(OBJS) $(TARGET)

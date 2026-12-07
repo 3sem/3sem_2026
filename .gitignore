@@ -1,14 +1,17 @@
-shm_pipe
 *.o
-*.out
+*.d
+dir_watcher
 
-input.txt
-output.txt
-*.bin
-*.tmp
-
-.vscode/
-.idea/
-*.swp
 *~
+*.swp
+*.swo
 .DS_Store
+Thumbs.db
+
+daemon.log
+baseline/
+current/
+stage_tmp/
+patches/
+proc_info.stat
+cmd.fifo
