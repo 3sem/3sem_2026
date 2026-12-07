@@ -12,8 +12,9 @@
 #include <sys/stat.h>
 #include <sys/wait.h>
 
-static volatile sig_atomic_t running = 1;
-static long pid, period = 1000, number = 0;
+#include "monitor.h"
+volatile sig_atomic_t running = 1;
+long pid, period = 1000, number = 0;
 
 static void stop(int sig)
 {
@@ -21,103 +22,12 @@ static void stop(int sig)
     running = 0;
 }
 
-static long parse(const char* s)
+long parse(const char* s)
 {
     char* end;
     errno = 0;
     long n = strtol(s, &end, 10);
     return errno || end == s || *end || n <= 0 || n > INT_MAX ? -1 : n;
-}
-
-static int snapshot(long target, const char* name)
-{
-    char path[64];
-    snprintf(path, sizeof(path), "/proc/%ld/maps", target);
-    FILE* in = fopen(path, "r");
-    if (!in) { perror(path); return -1; }
-    FILE* out = fopen(name, "w");
-    if (!out) { perror(name); fclose(in); return -1; }
-    char* line = NULL;
-    size_t cap = 0;
-    int result = 0;
-    while (getline(&line, &cap, in) != -1) {
-        if (fputs(line, out) == EOF) { result = -1; break; }
-    }
-    if (ferror(in)) result = -1;
-    free(line);
-    fclose(in);
-    if (fclose(out) == EOF) result = -1;
-    if (result) unlink(name);
-    return result;
-}
-
-static int sample(void)
-{
-    if (snapshot(pid, "next") == -1) return -1;
-    char name[64], stamp[64];
-    snprintf(name, sizeof(name), "%06ld.diff", number + 1);
-    snprintf(stamp, sizeof(stamp), "%06ld.time", number + 1);
-    int fd = open(name, O_WRONLY | O_CREAT | O_EXCL, 0600);
-    if (fd == -1) { unlink("next"); return -1; }
-    pid_t child = fork();
-    if (child == 0) {
-        if (dup2(fd, STDOUT_FILENO) == -1) _exit(2);
-        close(fd);
-        execlp("diff", "diff", "-u", "--label", "maps", "--label", "maps", "previous", "next", (char*)NULL);
-        _exit(2);
-    }
-    close(fd);
-    int status = 0;
-    pid_t waited = -1;
-    if (child > 0) do { waited = waitpid(child, &status, 0); } while (waited == -1 && errno == EINTR);
-    if (waited != child || child < 0 || !WIFEXITED(status) || WEXITSTATUS(status) > 1) goto fail;
-    FILE* f = fopen(stamp, "w");
-    if (!f) goto fail;
-    struct timespec now;
-    int ok = clock_gettime(CLOCK_REALTIME, &now) == 0;
-    if (ok) ok = fprintf(f, "%lld.%03ld PID %ld\n", (long long)now.tv_sec, now.tv_nsec / 1000000, pid) > 0;
-    if (fclose(f) == EOF) ok = 0;
-    if (!ok || rename("next", "previous") == -1) goto fail;
-    number++;
-    return 0;
-fail:
-    unlink(name); unlink(stamp); unlink("next");
-    return -1;
-}
-
-static void print_file(const char* name)
-{
-    FILE* f = fopen(name, "r");
-    if (!f) { perror(name); return; }
-    char buf[4096];
-    while (fgets(buf, sizeof(buf), f)) fputs(buf, stdout);
-    fclose(f);
-}
-
-static void history(long count, long ago)
-{
-    for (long n = number - ago; n > 0 && count > 0; n--, count--) {
-        char name[64];
-        printf("Sample %ld: ", n);
-        snprintf(name, sizeof(name), "%06ld.time", n); print_file(name);
-        snprintf(name, sizeof(name), "%06ld.diff", n); print_file(name);
-    }
-}
-
-static void command(char* line)
-{
-    char* cmd = strtok(line, " \t\r\n");
-    if (!cmd) return;
-    char* arg = strtok(NULL, " \t\r\n");
-    char* extra = strtok(NULL, " \t\r\n");
-    long n = arg ? parse(arg) : -1;
-    if (!strcmp(cmd, "stop") && !arg) running = 0;
-    else if (!strcmp(cmd, "diff") && !arg) history(1, 0);
-    else if (!strcmp(cmd, "history") && n > 0 && (!extra || !strcmp(extra,"0") || parse(extra)>0) && !strtok(NULL," \t\r\n")) history(n, extra && strcmp(extra,"0") ? parse(extra) : 0);
-    else if (!strcmp(cmd, "period") && n > 0 && !extra) period = n;
-    else if (!strcmp(cmd, "pid") && n > 0 && !extra) {
-        if (snapshot(n, "check") == 0) { unlink("check"); pid = n; }
-    } else puts("Commands: diff | history K [AGO] | period MS | pid PID | stop");
 }
 
 static long long millis(void)
