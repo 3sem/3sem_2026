@@ -127,8 +127,9 @@ static errorCode_t sendBlocks(int inputFd, pid_t receiverPid, const sigset_t *si
     }
 }
 
-errorCode_t sendFile(const char *fileName, pid_t receiverPid, sigset_t signalSet) {
+errorCode_t sendFile(const char *fileName, pid_t receiverPid, const sigset_t *signalSet) {
     assert(fileName);
+    assert(signalSet);
 
     int inputFd = open(fileName, O_RDONLY);
     if (inputFd == -1) {
@@ -136,7 +137,7 @@ errorCode_t sendFile(const char *fileName, pid_t receiverPid, sigset_t signalSet
         return errOPEN_INPUT;
     }
 
-    errorCode_t result = sendBlocks(inputFd, receiverPid, &signalSet);
+    errorCode_t result = sendBlocks(inputFd, receiverPid, signalSet);
 
     if (close(inputFd) == -1) {
         perror("Close input");

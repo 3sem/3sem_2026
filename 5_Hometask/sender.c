@@ -26,5 +26,5 @@ int main(int argc, char **argv) {
         return result;
     }
 
-    return sendFile(argv[INPUT_FILE_ARG], receiverPid, signalSet);
+    return sendFile(argv[INPUT_FILE_ARG], receiverPid, &signalSet);
 }
