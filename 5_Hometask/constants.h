@@ -24,7 +24,8 @@ typedef enum errorCode {
     errCLOCK,
     errTIMEOUT,
     errSIGNAL_SEND,
-    errSLEEP
+    errSLEEP,
+    errREAD_PID_MAX
 } errorCode_t;
 
 static const int EOF_ACK = 0;

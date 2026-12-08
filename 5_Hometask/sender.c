@@ -13,13 +13,14 @@ int main(int argc, char **argv) {
     }
 
     pid_t receiverPid = UNSET_PID;
-    if (parseReceiverPid(argv[RECEIVER_PID_ARG], &receiverPid) != errSUCCESS) {
+    errorCode_t result = parseReceiverPid(argv[RECEIVER_PID_ARG], &receiverPid);
+    if (result != errSUCCESS) {
         fprintf(stderr, "Invalid receiver PID\n");
-        return errINVALID_PID;
+        return result;
     }
 
     sigset_t signalSet = {0};
-    errorCode_t result = blockTransferSignal(&signalSet);
+    result = blockTransferSignal(&signalSet);
     if (result != errSUCCESS) {
         perror("Block SIGRTMIN");
         return result;

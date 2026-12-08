@@ -5,11 +5,28 @@
 #include <assert.h>
 #include <errno.h>
 #include <fcntl.h>
-#include <limits.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
+
+static errorCode_t readPidMax(long *pidMax) {
+    assert(pidMax);
+
+    FILE *pidMaxFile = fopen("/proc/sys/kernel/pid_max", "r");
+    if (!pidMaxFile) {
+        return errREAD_PID_MAX;
+    }
+
+    long limit = 0;
+    int fieldsRead = fscanf(pidMaxFile, "%ld", &limit);
+    if (fclose(pidMaxFile) == EOF || fieldsRead != 1 || limit <= MIN_PID) {
+        return errREAD_PID_MAX;
+    }
+
+    *pidMax = limit;
+    return errSUCCESS;
+}
 
 errorCode_t parseReceiverPid(const char *text, pid_t *receiverPid) {
     assert(text);
@@ -19,7 +36,16 @@ errorCode_t parseReceiverPid(const char *text, pid_t *receiverPid) {
     errno = 0;
     long parsedPid = strtol(text, &end, PID_DECIMAL_BASE);
     if (errno != 0 || end == text || *end != '\0' ||
-        parsedPid < MIN_PID || parsedPid > INT_MAX || parsedPid == getpid()) {
+        parsedPid < MIN_PID || parsedPid == getpid()) {
+        return errINVALID_PID;
+    }
+
+    long pidMax = 0;
+    errorCode_t result = readPidMax(&pidMax);
+    if (result != errSUCCESS) {
+        return result;
+    }
+    if (parsedPid >= pidMax) {
         return errINVALID_PID;
     }
 
