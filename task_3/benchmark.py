@@ -40,7 +40,7 @@ for size_name, size_val in buffer_sizes.items():
         if os.path.exists(FILE_OUT):
             os.remove(FILE_OUT)
             
-        res = subprocess.run(['./ipc_bench', mode, FILE_IN, FILE_OUT, str(size_val)], capture_output=True, text=True)
+        res = subprocess.run(['build/ipc_bench', mode, FILE_IN, FILE_OUT, str(size_val)], capture_output=True, text=True)
         
         if res.returncode == 0:
             time_elapsed = float(res.stdout.strip())
