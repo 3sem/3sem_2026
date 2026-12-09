@@ -6,6 +6,11 @@
 #include "consts.h"
 
 typedef struct {
+    char line[MAX_COMMAND_LENGTH];
+    size_t length;
+} CommandBuffer;
+
+typedef struct {
     int txFd;
     int rxFd;
 } Client;
@@ -18,7 +23,9 @@ typedef struct {
 
 errorCode_t initServer(Server *server, const char *registrationPath);
 
-errorCode_t waitRegistration(const Server *server);
+errorCode_t waitRegistration(Server *server);
+
+errorCode_t handleRegistrations(Server *server, CommandBuffer *input);
 
 errorCode_t cleanServer(Server *server, const char *registrationPath);
 

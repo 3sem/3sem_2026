@@ -41,7 +41,7 @@ errorCode_t initServer(Server *server, const char *registrationPath) {
     return errSUCCESS;
 }
 
-errorCode_t waitRegistration(const Server *server) {
+errorCode_t waitRegistration(Server *server) {
     assert(server);
 
     fd_set serverSet;
@@ -52,6 +52,7 @@ errorCode_t waitRegistration(const Server *server) {
     }
     FD_SET(server->registrationFd, &serverSet);
 
+    CommandBuffer input = {0};
     while (1) {
         fd_set readySet = serverSet;
         int readyCount = select(server->registrationFd + 1,
@@ -65,22 +66,11 @@ errorCode_t waitRegistration(const Server *server) {
         }
 
         if (FD_ISSET(server->registrationFd, &readySet)) {
-            char buffer[MAX_COMMAND_LENGTH] = {0};
-            ssize_t readBytes = read(server->registrationFd, buffer, sizeof(buffer) - 1);
-            if (readBytes == -1) {
-                if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK) {
-                    continue;
-                }
-                perror("read");
-                return errREAD;
-            }
-            if (readBytes == 0) {
-                fprintf(stderr, "Unexpected EOF on registration FIFO\n");
-                return errEOF;
+            errorCode_t result = handleRegistrations(server, &input);
+            if (result != errSUCCESS) {
+                return result;
             }
 
-            printf("Received: %s", buffer);
-            return errSUCCESS;
         }
     }
 
@@ -92,6 +82,21 @@ errorCode_t cleanServer(Server *server, const char *registrationPath) {
     assert(registrationPath);
 
     errorCode_t result = errSUCCESS;
+
+    for (size_t i = 0; i < server->clientCount; ++i) {
+        if (close(server->clients[i].txFd) == -1) {
+            perror("close TX");
+            result = errCLOSE;
+        }
+        if (close(server->clients[i].rxFd) == -1) {
+            perror("close RX");
+            result = errCLOSE;
+        }
+        server->clients[i].txFd = INIT_FD;
+        server->clients[i].rxFd = INIT_FD;
+    }
+    server->clientCount = 0;
+
     if (close(server->registrationFd) == -1) {
         perror("close");
         if (result == errSUCCESS) {
@@ -172,5 +177,41 @@ errorCode_t registerClient(Server *server, char *command) {
     server->clients[server->clientCount].rxFd = rxFd;
     server->clientCount++;
 
+    return errSUCCESS;
+}
+
+errorCode_t handleRegistrations(Server *server, CommandBuffer *input) {
+    assert(server);
+    assert(input);
+
+    char buffer[MAX_COMMAND_LENGTH];
+    ssize_t readBytes = read(server->registrationFd, buffer, sizeof(buffer));
+    if (readBytes == -1) {
+        if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK) {
+            return errSUCCESS;
+        }
+        perror("read");
+        return errREAD;
+    }
+    if (readBytes == 0) {
+        return errEOF;
+    }
+
+    for (ssize_t i = 0; i < readBytes; ++i) {
+        if (buffer[i] == '\n') {
+            input->line[input->length] = '\0';
+            errorCode_t result = registerClient(server, input->line);
+            if (result != errSUCCESS) {
+                fprintf(stderr, "Registration failed: %d\n", result);
+            }
+            input->length = 0;
+        } else {
+            if (input->length == sizeof(input->line) - 1) {
+                fprintf(stderr, "Registration command is too long\n");
+                return errCOMMAND;
+            }
+            input->line[input->length++] = buffer[i];
+        }
+    }
     return errSUCCESS;
 }
