@@ -16,6 +16,8 @@ typedef enum errorCode_t {
     errCLIENTS_LIMIT,
     errCOMMAND,
     errSNPRINTF,
+    errTHREAD,
+    errBUSY,
 } errorCode_t;
 
 enum {

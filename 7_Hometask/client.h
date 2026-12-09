@@ -20,6 +20,8 @@ errorCode_t registerOnServer(ClientState *client, const char *registrationPath);
 
 errorCode_t cleanClient(ClientState *client);
 
+errorCode_t downloadFile(ClientState *client, const char *filename, const char *outputPath);
+
 int runClient(const char *registrationPath, const char *filename, const char *outputPath);
 
 #endif

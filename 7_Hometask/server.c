@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <stdint.h>
 #include <assert.h>
 #include <unistd.h>
 #include <fcntl.h>
@@ -10,11 +11,6 @@
 
 #include "server.h"
 #include "io.h"
-
-typedef errorCode_t (*CommandHandler)(void *context, char *line);
-
-static errorCode_t handleCommandLines(int fd, CommandBuffer *input,
-                                     CommandHandler handler, void *context);
 
 errorCode_t initServer(Server *server, const char *registrationPath) {
     assert(server);
@@ -95,7 +91,7 @@ errorCode_t serverLoop(Server *server) {
             }
 
             errorCode_t result = handleCommandLines(fd, &server->clients[i].input,
-                                                     handleClientCommand, &server->clients[i]);
+                                                     handleGETCommand, &server->clients[i]);
             if (result != errSUCCESS) {
                 return result;
             }
@@ -112,6 +108,15 @@ errorCode_t cleanServer(Server *server, const char *registrationPath) {
     errorCode_t result = errSUCCESS;
 
     for (size_t i = 0; i < server->clientCount; ++i) {
+        Client *client = &server->clients[i];
+        if (client->threadCreated) {
+            int threadError = pthread_join(client->thread, NULL);
+            if (threadError != 0) {
+                fprintf(stderr, "pthread_join: %s\n", strerror(threadError));
+                result = errTHREAD;
+            }
+            client->threadCreated = false;
+        }
         if (close(server->clients[i].txFd) == -1) {
             perror("close TX");
             result = errCLOSE;
@@ -182,7 +187,7 @@ errorCode_t registerClient(void *context, char *command) {
         return errOPEN;
     }
 
-    int rxFd = open(rxPath, O_RDWR | O_NONBLOCK);
+    int rxFd = open(rxPath, O_RDWR);
     if (rxFd == -1) {
         perror("open");
         close(txFd);
@@ -204,6 +209,8 @@ errorCode_t registerClient(void *context, char *command) {
     server->clients[server->clientCount].txFd = txFd;
     server->clients[server->clientCount].rxFd = rxFd;
     server->clients[server->clientCount].input = (CommandBuffer){0};
+    server->clients[server->clientCount].threadCreated = false;
+    atomic_init(&server->clients[server->clientCount].busy, false);
     server->clientCount++;
 
     return errSUCCESS;
@@ -247,7 +254,7 @@ errorCode_t handleCommandLines(int fd, CommandBuffer *input,
     return errSUCCESS;
 }
 
-errorCode_t handleClientCommand(void *context, char *line) {
+errorCode_t handleGETCommand(void *context, char *line) {
     Client *client = context;
     assert(client);
     assert(line);
@@ -262,7 +269,64 @@ errorCode_t handleClientCommand(void *context, char *line) {
         return errCOMMAND;
     }
 
-    printf("Send file %s to fd %d\n", filename, client->rxFd);
+    if (atomic_load(&client->busy)) {
+        return errBUSY;
+    }
+    if (client->threadCreated) {
+        int error = pthread_join(client->thread, NULL);
+        if (error != 0) {
+            fprintf(stderr, "pthread_join: %s\n", strerror(error));
+            return errTHREAD;
+        }
+        client->threadCreated = false;
+    }
+
+    strcpy(client->filename, filename);
+    atomic_store(&client->busy, true);
+    int error = pthread_create(&client->thread, NULL, sendFileThread, client);
+    if (error != 0) {
+        atomic_store(&client->busy, false);
+        fprintf(stderr, "pthread_create: %s\n", strerror(error));
+        int64_t failedSize = -1;
+        writeFromBuffer(client->rxFd, &failedSize, sizeof(failedSize));
+        return errTHREAD;
+    }
+    client->threadCreated = true;
     return errSUCCESS;
 }
 
+errorCode_t sendFile(int rxFd, const char *filename) {
+    assert(filename);
+
+    int fileFd = open(filename, O_RDONLY | O_NONBLOCK);
+    struct stat info = {0};
+    int64_t size = -1;
+    if (fileFd == INIT_FD) {
+        perror("open file");
+    } else if (fstat(fileFd, &info) == -1) {
+        perror("fstat");
+    } else {
+        size = info.st_size;
+    }
+
+    errorCode_t result = writeFromBuffer(rxFd, &size, sizeof(size));
+    if (result == errSUCCESS) {
+        result = size < 0 ? errOPEN : copyBytes(fileFd, rxFd, size);
+    }
+    if (fileFd != INIT_FD && close(fileFd) == -1 && result == errSUCCESS) {
+        result = errCLOSE;
+    }
+    return result;
+}
+
+void *sendFileThread(void *argument) {
+    Client *client = argument;
+    assert(client);
+
+    errorCode_t result = sendFile(client->rxFd, client->filename);
+    if (result != errSUCCESS) {
+        fprintf(stderr, "File transfer failed: %d\n", result);
+    }
+    atomic_store(&client->busy, false);
+    return NULL;
+}

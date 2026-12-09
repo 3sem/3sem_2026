@@ -55,3 +55,20 @@ errorCode_t writeFromBuffer(int fd, const void *buffer, size_t numBytes) {
 
     return errSUCCESS;
 }
+
+errorCode_t copyBytes(int fromFd, int toFd, int64_t size) {
+    char buffer[TRANSFER_BUFFER_SIZE];
+
+    while (size > 0) {
+        size_t chunkSize = size < (int64_t)sizeof(buffer) ? (size_t)size : sizeof(buffer);
+        errorCode_t result = readInBuffer(fromFd, buffer, chunkSize);
+        if (result == errSUCCESS) {
+            result = writeFromBuffer(toFd, buffer, chunkSize);
+        }
+        if (result != errSUCCESS) {
+            return result;
+        }
+        size -= (int64_t)chunkSize;
+    }
+    return errSUCCESS;
+}

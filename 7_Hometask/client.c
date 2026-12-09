@@ -2,6 +2,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
+#include <stdint.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -12,8 +13,7 @@
 errorCode_t initClient(ClientState *client) {
     assert(client);
 
-    client->txFd = INIT_FD;
-    client->rxFd = INIT_FD;
+    *client = (ClientState){ .txFd = INIT_FD, .rxFd = INIT_FD };
 
     int txLength = snprintf(client->txPath, sizeof(client->txPath),
                             "/tmp/client_%ld_tx", (long)getpid());
@@ -153,8 +153,48 @@ int runClient(const char *registrationPath, const char *filename, const char *ou
 
     result = registerOnServer(&client, registrationPath);
     if (result == errSUCCESS) {
-        puts("Registered");
+        result = downloadFile(&client, filename, outputPath);
+        if (result == errSUCCESS) {
+            printf("Saved file to %s\n", outputPath);
+        }
     }
     errorCode_t cleanupResult = cleanClient(&client);
     return result == errSUCCESS ? cleanupResult : result;
+}
+
+errorCode_t downloadFile(ClientState *client, const char *filename, const char *outputPath) {
+    assert(client);
+    assert(filename);
+    assert(outputPath);
+
+    char command[MAX_COMMAND_LENGTH];
+    int length = snprintf(command, sizeof(command), "GET %s\n", filename);
+    if (length < 0 || (size_t)length >= sizeof(command)) {
+        return errSNPRINTF;
+    }
+    int outputFd = open(outputPath, O_WRONLY | O_CREAT | O_EXCL, PRIVATE_FIFO_MODE);
+    if (outputFd == -1) {
+        perror("open output");
+        return errOPEN;
+    }
+
+    errorCode_t result = writeFromBuffer(client->txFd, command, (size_t)length);
+    int64_t size = 0;
+    if (result == errSUCCESS) {
+        result = readInBuffer(client->rxFd, &size, sizeof(size));
+    }
+    if (result == errSUCCESS) {
+        result = size < 0 ? errOPEN : copyBytes(client->rxFd, outputFd, size);
+    }
+
+    if (close(outputFd) == -1) {
+        perror("close output");
+        if (result == errSUCCESS) {
+            result = errCLOSE;
+        }
+    }
+    if (result != errSUCCESS && unlink(outputPath) == -1) {
+        perror("unlink incomplete output");
+    }
+    return result;
 }

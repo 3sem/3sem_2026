@@ -2,6 +2,9 @@
 #define SERVER_H
 
 #include <stddef.h>
+#include <stdbool.h>
+#include <stdatomic.h>
+#include <pthread.h>
 
 #include "consts.h"
 
@@ -14,6 +17,10 @@ typedef struct {
     int txFd;
     int rxFd;
     CommandBuffer input;
+    pthread_t thread;
+    bool threadCreated;
+    atomic_bool busy;
+    char filename[MAX_COMMAND_LENGTH];
 } Client;
 
 typedef struct {
@@ -31,12 +38,16 @@ errorCode_t initServer(Server *server, const char *registrationPath);
 
 errorCode_t serverLoop(Server *server);
 
-errorCode_t handleClientCommand(void *context, char *line);
+errorCode_t handleGETCommand(void *context, char *line);
 
 errorCode_t cleanServer(Server *server, const char *registrationPath);
 
 errorCode_t registerClient(void *context, char *command);
 
 int runServer(const char *registrationPath);
+
+errorCode_t sendFile(int rxFd, const char *filename);
+
+void *sendFileThread(void *argument);
 
 #endif
