@@ -140,10 +140,8 @@ errorCode_t cleanClient(ClientState *client) {
     return result;
 }
 
-int runClient(const char *registrationPath, const char *filename, const char *outputPath) {
+int runClient(const char *registrationPath) {
     assert(registrationPath);
-    assert(outputPath);
-    assert(filename);
 
     ClientState client = {0};
     errorCode_t result = initClient(&client);
@@ -153,13 +151,60 @@ int runClient(const char *registrationPath, const char *filename, const char *ou
 
     result = registerOnServer(&client, registrationPath);
     if (result == errSUCCESS) {
-        result = downloadFile(&client, filename, outputPath);
-        if (result == errSUCCESS) {
-            printf("Saved file to %s\n", outputPath);
-        }
+        result = clientLoop(&client);
     }
     errorCode_t cleanupResult = cleanClient(&client);
     return result == errSUCCESS ? cleanupResult : result;
+}
+
+errorCode_t clientLoop(ClientState *client) {
+    assert(client);
+
+    bool running = true;
+    char line[MAX_COMMAND_LENGTH];
+    while (running && fgets(line, sizeof(line), stdin)) {
+        errorCode_t result = handleInputCommand(client, line, &running);
+        if (result != errSUCCESS) {
+            return result;
+        }
+    }
+    return ferror(stdin) ? errREAD : errSUCCESS;
+}
+
+errorCode_t handleInputCommand(ClientState *client, char *line, bool *running) {
+    assert(client);
+    assert(line);
+    assert(running);
+
+    char *savePtr = NULL;
+    char *command = strtok_r(line, COMMAND_DELIMITERS, &savePtr);
+    char *filename = strtok_r(NULL, COMMAND_DELIMITERS, &savePtr);
+    char *outputPath = strtok_r(NULL, COMMAND_DELIMITERS, &savePtr);
+    char *extra = strtok_r(NULL, COMMAND_DELIMITERS, &savePtr);
+    if (!command) {
+        return errSUCCESS;
+    }
+    if (strcmp(command, "quit") == 0 && !filename) {
+        *running = false;
+        return errSUCCESS;
+    }
+    if (strcmp(command, "GET") != 0 || !filename || !outputPath || extra) {
+        puts("Commands: GET <filename> <output> | quit");
+        return errSUCCESS;
+    }
+    return handleDownloadCommand(client, filename, outputPath);
+}
+
+errorCode_t handleDownloadCommand(ClientState *client, const char *filename,
+                                  const char *outputPath) {
+    errorCode_t result = downloadFile(client, filename, outputPath);
+    if (result == errSUCCESS) {
+        printf("Saved file to %s\n", outputPath);
+    } else if (result == errOPEN || result == errSNPRINTF) {
+        fprintf(stderr, "Download failed: %d\n", result);
+        return errSUCCESS;
+    }
+    return result;
 }
 
 errorCode_t downloadFile(ClientState *client, const char *filename, const char *outputPath) {

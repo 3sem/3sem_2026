@@ -3,7 +3,6 @@
 
 #include <stddef.h>
 #include <stdbool.h>
-#include <stdatomic.h>
 #include <pthread.h>
 #include <signal.h>
 #include <sys/select.h>
@@ -21,7 +20,6 @@ typedef struct {
     CommandBuffer input;
     pthread_t thread;
     bool threadCreated;
-    atomic_bool busy;
     char filename[MAX_COMMAND_LENGTH];
 } Client;
 

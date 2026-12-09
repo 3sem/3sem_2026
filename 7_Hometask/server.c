@@ -268,7 +268,6 @@ errorCode_t registerClient(void *context, char *command) {
     server->clients[server->clientCount].rxFd = rxFd;
     server->clients[server->clientCount].input = (CommandBuffer){0};
     server->clients[server->clientCount].threadCreated = false;
-    atomic_init(&server->clients[server->clientCount].busy, false);
     server->clientCount++;
 
     return errSUCCESS;
@@ -327,9 +326,6 @@ errorCode_t handleGETCommand(void *context, char *line) {
         return errCOMMAND;
     }
 
-    if (atomic_load(&client->busy)) {
-        return errBUSY;
-    }
     if (client->threadCreated) {
         int error = pthread_join(client->thread, NULL);
         if (error != 0) {
@@ -340,10 +336,8 @@ errorCode_t handleGETCommand(void *context, char *line) {
     }
 
     strcpy(client->filename, filename);
-    atomic_store(&client->busy, true);
     int error = pthread_create(&client->thread, NULL, sendFileThread, client);
     if (error != 0) {
-        atomic_store(&client->busy, false);
         fprintf(stderr, "pthread_create: %s\n", strerror(error));
         int64_t failedSize = -1;
         writeFromBuffer(client->rxFd, &failedSize, sizeof(failedSize));
@@ -385,6 +379,5 @@ void *sendFileThread(void *argument) {
     if (result != errSUCCESS) {
         fprintf(stderr, "File transfer failed: %d\n", result);
     }
-    atomic_store(&client->busy, false);
     return NULL;
 }

@@ -12,12 +12,12 @@ int main(int argc, char **argv) {
     if (argc == 3 && strcmp(argv[1], "server") == 0) {
         return runServer(argv[2]);
     }
-    if (argc == 5 && strcmp(argv[1], "client") == 0) {
-        return runClient(argv[2], argv[3], argv[4]);
+    if (argc == 3 && strcmp(argv[1], "client") == 0) {
+        return runClient(argv[2]);
     }
 
     fprintf(stderr, "Usage: %s server <registration_fifo>\n"
-                    "       %s client <registration_fifo> <filename> <output>\n",
+                    "       %s client <registration_fifo>\n",
             argv[0], argv[0]);
     return EXIT_FAILURE;
 }
