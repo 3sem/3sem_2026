@@ -1,88 +1,135 @@
 import argparse
-import os
-import statistics
+import csv
+import math
+import random
 import subprocess
-import time
-from itertools import chain
+from collections import defaultdict
+from decimal import Decimal, InvalidOperation
+from pathlib import Path
+from statistics import median, quantiles
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 
-def run_once(program: str, threads: int, dots: int, extra_args=None) -> float:
-    cmd = [program, str(threads), str(dots)]
-    if extra_args:
-        cmd.extend(extra_args)
-    t0 = time.perf_counter()
-    res = subprocess.run(cmd, capture_output=True, text=True, check=True)
-    t1 = time.perf_counter()
+def pointCount(value):
     try:
-        return float(res.stdout.strip().splitlines()[-1])
-    except (ValueError, IndexError):
-        return t1 - t0
+        count = Decimal(value)
+        if count.is_finite() and 1 <= count <= 2**63 - 1 and count == int(count):
+            return int(count)
+    except InvalidOperation:
+        pass
+    raise argparse.ArgumentTypeError("ожидается положительное целое число точек")
 
 
-def measure(program: str, threads_list, dots: int, repeats: int, extra_args=None):
-    wall = []
-    for t in threads_list:
-        w_runs = [run_once(program, t, dots, extra_args) for _ in range(repeats)]
-        wall.append(statistics.mean(w_runs))
-        print(f"  threads={t:4d}  wall={wall[-1]:8.4f} s")
-    return wall
+def threadCounts(limit):
+    counts = set(range(1, min(limit, 20) + 1))
+    counts.update(n for n in (24, 32, 64, 128, 256, 400, 512) if n < limit)
+    return sorted(counts | {limit})
+
+
+def measure(args, csv_path):
+    counts = threadCounts(args.max_threads)
+    rng = random.Random(42)
+    program = str(Path(args.bin).resolve())
+
+    with csv_path.open("w", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["dots", "threads"] + [f"t{i + 1}_s" for i in range(args.repeats)])
+
+        for dots in args.dots:
+            runs = {n: [] for n in counts}
+            for repeat in range(1, args.repeats + 1):
+                for n in rng.sample(counts, len(counts)):
+                    result = subprocess.run(
+                        [program, str(n), str(dots)],
+                        capture_output=True,
+                        text=True,
+                        check=True,
+                    )
+                    seconds = float(result.stdout.strip())
+                    if not math.isfinite(seconds) or seconds <= 0:
+                        raise ValueError(f"Некорректное время: {seconds}")
+                    runs[n].append(seconds)
+
+                print(f"{dots} точек: серия {repeat}/{args.repeats}", flush=True)
+
+            for n in counts:
+                writer.writerow([dots, n, *runs[n]])
+
+
+def drawPlot(csv_path, out):
+    series = defaultdict(dict)
+    with csv_path.open(newline="") as stream:
+        reader = csv.reader(stream)
+        next(reader)
+        for dots, n, *times in reader:
+            series[int(dots)][int(n)] = list(map(float, times))
+
+    fig, (zoom, full) = plt.subplots(1, 2, figsize=(11, 4.7), layout="constrained")
+
+    for dots, runs in series.items():
+        counts = sorted(runs)
+        baseline = median(runs[1])
+        near = [n for n in counts if n <= 20]
+        label = f"{dots:,} точек".replace(",", " ")
+
+        for ax, ns, speedup in ((zoom, near, True), (full, counts, False)):
+            samples = [[baseline / t if speedup else t for t in runs[n]] for n in ns]
+            centers = [
+                baseline / median(runs[n]) if speedup else median(runs[n])
+                for n in ns
+            ]
+            bounds = [
+                quantiles(s, method="inclusive")[::2] if len(s) > 1 else (s[0], s[0])
+                for s in samples
+            ]
+            low, high = zip(*bounds)
+            ax.fill_between(ns, low, high, alpha=0.2)
+            ax.plot(ns, centers, "o-", ms=4, label=label)
+
+    zoom.set(title="Ускорение при малом числе потоков", ylabel="Ускорение T₁ / Tₙ, раз")
+    limit = min(20, max(max(runs) for runs in series.values()))
+    zoom.set_xticks([1] + list(range(2, limit + 1, 2)))
+
+    full.set(title="Время во всём диапазоне", ylabel="Время расчёта, с", xscale="log")
+    ticks = sorted({
+        n for runs in series.values() for n in runs
+        if n & (n - 1) == 0 or n == max(runs)
+    })
+    full.set_xticks(ticks, labels=[str(n) for n in ticks])
+
+    for ax in (zoom, full):
+        ax.set(xlabel="Число потоков", ylim=(0, None))
+        ax.grid(alpha=0.25)
+
+    full.legend()
+    fig.suptitle("Монте-Карло · линия — медиана, полоса — средние 50 % замеров")
+    fig.savefig(out, dpi=150)
+    plt.close(fig)
 
 
 def main():
-    ap = argparse.ArgumentParser(
-        description="Измерение времени расчёта интеграла методом Монте-Карло от числа потоков"
-    )
-    ap.add_argument("--bin", default="./threads", help="путь к скомпилированному бинарнику")
-    ap.add_argument("--dots", type=float, nargs="+", default=[1e7], help="число точек Монте-Карло")
-    ap.add_argument("--repeats", type=int, default=5, help="число повторов для усреднения")
-    ap.add_argument("--max-threads", type=int, default=None,
-                    help="верхняя граница числа потоков (по умолчанию до 500)")
-    ap.add_argument("--out", default="tester/threads_plot.png", help="путь для сохранения графика")
-    args = ap.parse_args()
+    parser = argparse.ArgumentParser(description="Масштабирование расчёта Монте-Карло")
+    parser.add_argument("--bin", default="./threads")
+    parser.add_argument("--dots", type=pointCount, nargs="+", default=[100_000_000])
+    parser.add_argument("--repeats", type=int, default=7)
+    parser.add_argument("--max-threads", type=int, default=400)
+    parser.add_argument("--out", type=Path, default=Path("threads_plot.png"))
+    parser.add_argument("--from-csv", type=Path, help="построить график по готовым замерам")
+    args = parser.parse_args()
 
-    n_cpu = os.cpu_count() or 1
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    csv_path = args.from_csv
+    if csv_path is None:
+        if not 1 <= args.max_threads <= min(1024, min(args.dots)) or args.repeats < 1:
+            parser.error("проверьте число потоков, точек и повторов")
+        csv_path = args.out.with_suffix(".csv")
+        measure(args, csv_path)
 
-    if args.max_threads is not None:
-        step_mid = max(1, args.max_threads // 20)
-        threads_list = sorted(set(
-            list(range(1, min(20, args.max_threads + 1))) +
-            list(range(20, args.max_threads + 1, step_mid))
-        ))
-    else:
-        threads_list = list(chain(
-            range(1, 20),
-            range(20, 100, 10),
-            range(100, 500, 100)
-        ))
-
-    out_dir = os.path.dirname(args.out)
-    if out_dir:
-        os.makedirs(out_dir, exist_ok=True)
-
-    fig, ax = plt.subplots(figsize=(10, 6))
-
-    for dots_f in args.dots:
-        dots = int(dots_f)
-        print(f"\n--- dots = {dots} ---")
-        wall = measure(args.bin, threads_list, dots, args.repeats)
-        ax.plot(threads_list, wall, marker="o", markersize=4,
-                label=f"{dots:.0e} точек (независимые ячейки)")
-
-    ax.axvline(n_cpu, color="red", ls="--", alpha=0.6,
-               label=f"CPU cores = {n_cpu}")
-    ax.grid(True, alpha=0.3)
-    ax.set_xlabel("Число потоков")
-    ax.set_ylabel("Wall time, s")
-    ax.set_title("Зависимость реального времени выполнения от числа потоков")
-    ax.legend()
-
-    plt.tight_layout()
-    plt.savefig(args.out, dpi=150)
-    print(f"\nГрафик сохранён: {args.out}")
+    drawPlot(csv_path, args.out)
 
 
 if __name__ == "__main__":

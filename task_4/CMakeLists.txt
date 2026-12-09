@@ -17,12 +17,16 @@ add_library(calculator STATIC calculator.c)
 target_include_directories(calculator PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_executable(threads main.c)
-target_link_libraries(threads PRIVATE calculator Threads::Threads rt)
+target_link_libraries(threads PRIVATE calculator Threads::Threads)
+
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_libraries(threads PRIVATE rt)
+endif()
 
 add_custom_target(plot
     COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/benchmark.py
             --bin $<TARGET_FILE:threads>
-            --out ${CMAKE_CURRENT_SOURCE_DIR}/tester/threads_plot.png
+            --out ${CMAKE_CURRENT_SOURCE_DIR}/threads_plot.png
     DEPENDS threads
     COMMENT "Running Monte-Carlo thread scaling benchmark and building plot..."
     VERBATIM
