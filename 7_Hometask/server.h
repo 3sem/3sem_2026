@@ -5,6 +5,7 @@
 #include <stdbool.h>
 #include <stdatomic.h>
 #include <pthread.h>
+#include <signal.h>
 
 #include "consts.h"
 
@@ -25,6 +26,7 @@ typedef struct {
 
 typedef struct {
     int registrationFd;
+    int signalFd;
     Client clients[MAX_CLIENTS_COUNT];
     size_t clientCount;
 } Server;
@@ -35,6 +37,10 @@ errorCode_t handleCommandLines(int fd, CommandBuffer *input,
                                        CommandHandler handler, void *context);
 
 errorCode_t initServer(Server *server, const char *registrationPath);
+
+errorCode_t initServerSignals(Server *server);
+
+errorCode_t cleanServerSignals(Server *server);
 
 errorCode_t serverLoop(Server *server);
 

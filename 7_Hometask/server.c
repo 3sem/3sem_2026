@@ -7,6 +7,7 @@
 #include <sys/select.h>
 #include <sys/types.h>
 #include <sys/stat.h>
+#include <sys/signalfd.h>
 #include <string.h>
 
 #include "server.h"
@@ -17,6 +18,7 @@ errorCode_t initServer(Server *server, const char *registrationPath) {
     assert(registrationPath);
 
     server->registrationFd = INIT_FD;
+    server->signalFd = INIT_FD;
     server->clientCount = 0;
     for (size_t i = 0; i < MAX_CLIENTS_COUNT; i ++) {
         server->clients[i].rxFd = INIT_FD;
@@ -42,11 +44,33 @@ errorCode_t initServer(Server *server, const char *registrationPath) {
     return errSUCCESS;
 }
 
+errorCode_t initServerSignals(Server *server) {
+    assert(server);
+
+    sigset_t mask;
+    sigemptyset(&mask);
+    sigaddset(&mask, SIGINT);
+    sigaddset(&mask, SIGTERM);
+
+    int error = pthread_sigmask(SIG_BLOCK, &mask, NULL);
+    if (error != 0) {
+        fprintf(stderr, "pthread_sigmask: %s\n", strerror(error));
+        return errSIGNAL;
+    }
+
+    server->signalFd = signalfd(INIT_FD, &mask, SFD_NONBLOCK | SFD_CLOEXEC);
+    if (server->signalFd == INIT_FD) {
+        perror("signalfd");
+        return errSIGNAL;
+    }
+    return errSUCCESS;
+}
+
 errorCode_t serverLoop(Server *server) {
     assert(server);
 
-    if (server->registrationFd >= FD_SETSIZE) {
-        fprintf(stderr, "Registration descriptor is too large for select\n");
+    if (server->registrationFd >= FD_SETSIZE || server->signalFd >= FD_SETSIZE) {
+        fprintf(stderr, "Server descriptor is too large for select\n");
         return errSELECT;
     }
 
@@ -55,8 +79,12 @@ errorCode_t serverLoop(Server *server) {
         fd_set readySet;
         FD_ZERO(&readySet);
         FD_SET(server->registrationFd, &readySet);
+        FD_SET(server->signalFd, &readySet);
 
         int maxFd = server->registrationFd;
+        if (server->signalFd > maxFd) {
+            maxFd = server->signalFd;
+        }
         size_t clientCount = server->clientCount;
         for (size_t i = 0; i < clientCount; ++i) {
             int fd = server->clients[i].txFd;
@@ -74,6 +102,10 @@ errorCode_t serverLoop(Server *server) {
             }
             perror("select");
             return errSELECT;
+        }
+
+        if (FD_ISSET(server->signalFd, &readySet)) {
+            return errSUCCESS;
         }
 
         if (FD_ISSET(server->registrationFd, &readySet)) {
@@ -143,6 +175,21 @@ errorCode_t cleanServer(Server *server, const char *registrationPath) {
             result = errUNLINK;
         }
     }
+    errorCode_t signalResult = cleanServerSignals(server);
+    return result == errSUCCESS ? signalResult : result;
+}
+
+errorCode_t cleanServerSignals(Server *server) {
+    assert(server);
+
+    errorCode_t result = errSUCCESS;
+    if (server->signalFd != INIT_FD && close(server->signalFd) == -1) {
+        perror("close signal FD");
+        if (result == errSUCCESS) {
+            result = errCLOSE;
+        }
+    }
+    server->signalFd = INIT_FD;
     return result;
 }
 
@@ -155,7 +202,10 @@ int runServer(const char *registrationPath) {
         return result;
     }
 
-    result = serverLoop(&server);
+    result = initServerSignals(&server);
+    if (result == errSUCCESS) {
+        result = serverLoop(&server);
+    }
     errorCode_t cleanupResult = cleanServer(&server, registrationPath);
     return result == errSUCCESS ? cleanupResult : result;
 }

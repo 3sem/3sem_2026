@@ -18,6 +18,7 @@ typedef enum errorCode_t {
     errSNPRINTF,
     errTHREAD,
     errBUSY,
+    errSIGNAL,
 } errorCode_t;
 
 enum {
