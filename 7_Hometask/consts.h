@@ -8,6 +8,10 @@ typedef enum errorCode_t {
     errREAD,
     errWRITE,
     errEOF,
+    errMKFIFO,
+    errOPEN,
+    errCLOSE,
+    errUNLINK,
 } errorCode_t;
 
 enum {
@@ -17,5 +21,7 @@ enum {
 };
 
 static const mode_t PRIVATE_FIFO_MODE = 0600;
+
+static const int INIT_FD = -1;
 
 #endif
