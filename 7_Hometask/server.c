@@ -264,6 +264,7 @@ errorCode_t registerClient(void *context, char *command) {
         return errWRITE;
     }
 
+    printf("Server registered client num %ld\n", server->clientCount);
     server->clients[server->clientCount].txFd = txFd;
     server->clients[server->clientCount].rxFd = rxFd;
     server->clients[server->clientCount].input = (CommandBuffer){0};
@@ -375,9 +376,11 @@ void *sendFileThread(void *argument) {
     Client *client = argument;
     assert(client);
 
+    printf("Start sending\n");
     errorCode_t result = sendFile(client->rxFd, client->filename);
     if (result != errSUCCESS) {
         fprintf(stderr, "File transfer failed: %d\n", result);
     }
+    printf("End sending\n");
     return NULL;
 }
