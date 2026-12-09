@@ -1,20 +1,18 @@
 /*
- * Задание № 6, вариант 2. Сборка на Linux:
- *   gcc -std=c11 -O2 -Wall -Wextra monitor.c -o monitor
- * Нужны стандартные утилиты diff и patch.
+ * Задание 6, вариант 2. Проверка на Linux. Нужны diff и patch.
+ * Сборка: gcc -std=c11 -O2 -Wall -Wextra monitor.c -o monitor
  *
- * ./monitor -i "$$" samples 1000         # интерактивно
- * ./monitor -d "$$" samples-daemon 1000  # в фоне
- * Вместо $$ можно указать PID процесса. Папка должна быть новой.
+ * Интерактивно: ./monitor -i "$$" samples 500
+ * В терминале монитора введите history 3, затем quit.
  *
- * Команды: period МС, pid НОМЕР, diff, history K, quit.
- * В режиме -i вводите их в терминале. В режиме -d:
+ * В фоне: ./monitor -d "$$" samples-daemon 500
+ * Через пару секунд выполните:
  *   printf 'history 3\n' > samples-daemon/control
  *   cat samples-daemon/monitor.log
  *   printf 'quit\n' > samples-daemon/control
  *
- * Восстановление карты: ./monitor replay samples 2
- * Нумерация с 0. Для последнего семпла номер можно опустить.
+ * Показать последнюю восстановленную карту: ./monitor replay samples
+ * Вместо $$ можно указать PID нужного процесса. Папка должна быть новой.
  */
 #define _POSIX_C_SOURCE 200809L
 #include <errno.h>

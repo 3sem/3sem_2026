@@ -1,11 +1,16 @@
 /*
- * Компиляция на Linux:
- *   gcc -std=c11 -Wall -Wextra transfer.c -o transfer
+ * Задание 5.
+ * Сборка: gcc -std=c11 -Wall -Wextra transfer.c -o transfer
  *
- * Первый терминал:  ./transfer recv copy.bin
- * Второй терминал:  ./transfer send 12345 original.bin
- * Вместо 12345 подставь PID, который напечатал приёмник.
- * Проверка: cmp original.bin copy.bin
+ * Терминал 1: ./transfer recv copy.bin
+ * Терминал 2:
+ *   printf 'Проверка\n' > original.bin
+ *   ./transfer send 12345 original.bin
+ *   cmp original.bin copy.bin
+ *
+ * Вместо 12345 укажите PID, который напечатал приёмник.
+ * Если cmp ничего не вывел, файлы совпали.
+ * При повторной проверке укажите новое имя копии.
  */
 #define _POSIX_C_SOURCE 200809L
 #include <errno.h>
