@@ -107,6 +107,23 @@ void consumer_handler(int sig __attribute__((unused)), siginfo_t *info, void *uc
         bytes_written_total += (size_t)n;
     }
 
+    // Прибавляем количество записанных байт к общему счетчику
+    sh_data->bytes_written += bytes_written_total;
+
+    // Если записали весь файл целиком — завершаем работу и будим родителя сигналом SIG_EXIT
+    if (sh_data->bytes_written == sh_data->file_size) {
+        sh_data->consumer_ended = CONS_END_SUCC;
+        set_sigaction(SIG_CONSUMER, SIG_IGN);
+
+        if (kill(sh_data->ppid, SIG_EXIT) == -1) {
+            const char msg[] = "kill SIG_EXIT failed\n";
+            write(STDERR_FILENO, msg, sizeof(msg) - 1);
+            sh_data->consumer_ended = CONS_END_FAIL;
+        }
+        return;
+    }
+
+    // Если файл записан еще не весь — возвращаем пустой чанк родителю
     union sigval sv = {};
     sv.sival_int = chunk_num;
 

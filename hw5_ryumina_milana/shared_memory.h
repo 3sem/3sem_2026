@@ -39,6 +39,7 @@ typedef struct {
 
     size_t  file_size;
     size_t  bytes_read;
+    size_t bytes_written;
     int     attempts;
 
     int fd_in;

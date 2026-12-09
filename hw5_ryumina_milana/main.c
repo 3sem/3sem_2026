@@ -85,7 +85,7 @@ int main() {
 
     // ===============================================================================
 
-    sa.sa_flags = 0;
+    sa.sa_flags = SA_RESTART;
     sa.sa_handler = sig_exit_handler;
 
     if (sigaction(SIG_EXIT, &sa, NULL) == -1) {
@@ -129,7 +129,7 @@ int main() {
             }
         }
 
-        while (sh_data->producer_ended == NOT_ENDED) {
+        while (sh_data->consumer_ended == NOT_ENDED) {
             pause();
         }
 
@@ -195,6 +195,7 @@ int init_shared_memory(key_t shm_key, size_t file_size, int fd_in,
     sh_data->file_size      = file_size;
     sh_data->bytes_read     = 0;
     sh_data->attempts       = 0;
+     sh_data->bytes_written  = 0;
     sh_data->fd_in          = fd_in;
 
     for (int i = 0; i < CHUNKS; i++) {

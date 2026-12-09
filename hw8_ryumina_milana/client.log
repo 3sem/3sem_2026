@@ -1,0 +1,224 @@
+[2026-12-05 13:01:07][DEBUG][src/client_main.c:19:main]: 
+Client starting...
+[2026-12-05 13:01:07][DEBUG][src/client.c:96:discover_servers]: 
+Discovering servers via UDP broadcast (timeout: 2 seconds)...
+[2026-12-05 13:01:07][DEBUG][src/udp_discovery.c:61:discover_servers_udp]: 
+Sent UDP discovery broadcast
+[2026-12-05 13:01:07][DEBUG][src/udp_discovery.c:100:discover_servers_udp]: 
+Discovered server: 172.19.243.186:8125 (cores: 8)
+[2026-12-05 13:01:09][DEBUG][src/udp_discovery.c:107:discover_servers_udp]: 
+Discovery complete. Found 1 servers
+[2026-12-05 13:01:09][DEBUG][src/client.c:104:discover_servers]: 
+Discovered 1 server(s) via UDP broadcast
+[2026-12-05 13:01:09][DEBUG][src/client.c:119:log_computation_parameters]: 
+Computing integral from [0.000, 1.000] x [0.000, 2.718]
+[2026-12-05 13:01:09][DEBUG][src/client.c:122:log_computation_parameters]: 
+Requested grid: 10x10 = 100 rectangles
+[2026-12-05 13:01:09][DEBUG][src/client.c:125:log_computation_parameters]: 
+Available servers: 1
+[2026-12-05 13:01:09][DEBUG][src/client.c:138:validate_server_count]: 
+Distributing 100 rectangles across 1 available server(s)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 0 (0,0) to 172.19.243.186 (x: [0.000, 0.100], y: [0.000, 0.272], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 1 (0,1) to 172.19.243.186 (x: [0.000, 0.100], y: [0.272, 0.544], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 2 (0,2) to 172.19.243.186 (x: [0.000, 0.100], y: [0.544, 0.815], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 3 (0,3) to 172.19.243.186 (x: [0.000, 0.100], y: [0.815, 1.087], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 4 (0,4) to 172.19.243.186 (x: [0.000, 0.100], y: [1.087, 1.359], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 5 (0,5) to 172.19.243.186 (x: [0.000, 0.100], y: [1.359, 1.631], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 6 (0,6) to 172.19.243.186 (x: [0.000, 0.100], y: [1.631, 1.903], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 7 (0,7) to 172.19.243.186 (x: [0.000, 0.100], y: [1.903, 2.175], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 8 (0,8) to 172.19.243.186 (x: [0.000, 0.100], y: [2.175, 2.446], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 9 (0,9) to 172.19.243.186 (x: [0.000, 0.100], y: [2.446, 2.718], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 10 (1,0) to 172.19.243.186 (x: [0.100, 0.200], y: [0.000, 0.272], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 11 (1,1) to 172.19.243.186 (x: [0.100, 0.200], y: [0.272, 0.544], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 12 (1,2) to 172.19.243.186 (x: [0.100, 0.200], y: [0.544, 0.815], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 13 (1,3) to 172.19.243.186 (x: [0.100, 0.200], y: [0.815, 1.087], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 14 (1,4) to 172.19.243.186 (x: [0.100, 0.200], y: [1.087, 1.359], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 15 (1,5) to 172.19.243.186 (x: [0.100, 0.200], y: [1.359, 1.631], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 16 (1,6) to 172.19.243.186 (x: [0.100, 0.200], y: [1.631, 1.903], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 17 (1,7) to 172.19.243.186 (x: [0.100, 0.200], y: [1.903, 2.175], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 18 (1,8) to 172.19.243.186 (x: [0.100, 0.200], y: [2.175, 2.446], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 19 (1,9) to 172.19.243.186 (x: [0.100, 0.200], y: [2.446, 2.718], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 20 (2,0) to 172.19.243.186 (x: [0.200, 0.300], y: [0.000, 0.272], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 21 (2,1) to 172.19.243.186 (x: [0.200, 0.300], y: [0.272, 0.544], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 22 (2,2) to 172.19.243.186 (x: [0.200, 0.300], y: [0.544, 0.815], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 23 (2,3) to 172.19.243.186 (x: [0.200, 0.300], y: [0.815, 1.087], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 24 (2,4) to 172.19.243.186 (x: [0.200, 0.300], y: [1.087, 1.359], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 25 (2,5) to 172.19.243.186 (x: [0.200, 0.300], y: [1.359, 1.631], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 26 (2,6) to 172.19.243.186 (x: [0.200, 0.300], y: [1.631, 1.903], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 27 (2,7) to 172.19.243.186 (x: [0.200, 0.300], y: [1.903, 2.175], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 28 (2,8) to 172.19.243.186 (x: [0.200, 0.300], y: [2.175, 2.446], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 29 (2,9) to 172.19.243.186 (x: [0.200, 0.300], y: [2.446, 2.718], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 30 (3,0) to 172.19.243.186 (x: [0.300, 0.400], y: [0.000, 0.272], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 31 (3,1) to 172.19.243.186 (x: [0.300, 0.400], y: [0.272, 0.544], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 32 (3,2) to 172.19.243.186 (x: [0.300, 0.400], y: [0.544, 0.815], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 33 (3,3) to 172.19.243.186 (x: [0.300, 0.400], y: [0.815, 1.087], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 34 (3,4) to 172.19.243.186 (x: [0.300, 0.400], y: [1.087, 1.359], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 35 (3,5) to 172.19.243.186 (x: [0.300, 0.400], y: [1.359, 1.631], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 36 (3,6) to 172.19.243.186 (x: [0.300, 0.400], y: [1.631, 1.903], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 37 (3,7) to 172.19.243.186 (x: [0.300, 0.400], y: [1.903, 2.175], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 38 (3,8) to 172.19.243.186 (x: [0.300, 0.400], y: [2.175, 2.446], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 39 (3,9) to 172.19.243.186 (x: [0.300, 0.400], y: [2.446, 2.718], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 40 (4,0) to 172.19.243.186 (x: [0.400, 0.500], y: [0.000, 0.272], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 41 (4,1) to 172.19.243.186 (x: [0.400, 0.500], y: [0.272, 0.544], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 42 (4,2) to 172.19.243.186 (x: [0.400, 0.500], y: [0.544, 0.815], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 43 (4,3) to 172.19.243.186 (x: [0.400, 0.500], y: [0.815, 1.087], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 44 (4,4) to 172.19.243.186 (x: [0.400, 0.500], y: [1.087, 1.359], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 45 (4,5) to 172.19.243.186 (x: [0.400, 0.500], y: [1.359, 1.631], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 46 (4,6) to 172.19.243.186 (x: [0.400, 0.500], y: [1.631, 1.903], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 47 (4,7) to 172.19.243.186 (x: [0.400, 0.500], y: [1.903, 2.175], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 48 (4,8) to 172.19.243.186 (x: [0.400, 0.500], y: [2.175, 2.446], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 49 (4,9) to 172.19.243.186 (x: [0.400, 0.500], y: [2.446, 2.718], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 50 (5,0) to 172.19.243.186 (x: [0.500, 0.600], y: [0.000, 0.272], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 51 (5,1) to 172.19.243.186 (x: [0.500, 0.600], y: [0.272, 0.544], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 52 (5,2) to 172.19.243.186 (x: [0.500, 0.600], y: [0.544, 0.815], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 53 (5,3) to 172.19.243.186 (x: [0.500, 0.600], y: [0.815, 1.087], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 54 (5,4) to 172.19.243.186 (x: [0.500, 0.600], y: [1.087, 1.359], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 55 (5,5) to 172.19.243.186 (x: [0.500, 0.600], y: [1.359, 1.631], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 56 (5,6) to 172.19.243.186 (x: [0.500, 0.600], y: [1.631, 1.903], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 57 (5,7) to 172.19.243.186 (x: [0.500, 0.600], y: [1.903, 2.175], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 58 (5,8) to 172.19.243.186 (x: [0.500, 0.600], y: [2.175, 2.446], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 59 (5,9) to 172.19.243.186 (x: [0.500, 0.600], y: [2.446, 2.718], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 60 (6,0) to 172.19.243.186 (x: [0.600, 0.700], y: [0.000, 0.272], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 61 (6,1) to 172.19.243.186 (x: [0.600, 0.700], y: [0.272, 0.544], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 62 (6,2) to 172.19.243.186 (x: [0.600, 0.700], y: [0.544, 0.815], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 63 (6,3) to 172.19.243.186 (x: [0.600, 0.700], y: [0.815, 1.087], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 64 (6,4) to 172.19.243.186 (x: [0.600, 0.700], y: [1.087, 1.359], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 65 (6,5) to 172.19.243.186 (x: [0.600, 0.700], y: [1.359, 1.631], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 66 (6,6) to 172.19.243.186 (x: [0.600, 0.700], y: [1.631, 1.903], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 67 (6,7) to 172.19.243.186 (x: [0.600, 0.700], y: [1.903, 2.175], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 68 (6,8) to 172.19.243.186 (x: [0.600, 0.700], y: [2.175, 2.446], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 69 (6,9) to 172.19.243.186 (x: [0.600, 0.700], y: [2.446, 2.718], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 70 (7,0) to 172.19.243.186 (x: [0.700, 0.800], y: [0.000, 0.272], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 71 (7,1) to 172.19.243.186 (x: [0.700, 0.800], y: [0.272, 0.544], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 72 (7,2) to 172.19.243.186 (x: [0.700, 0.800], y: [0.544, 0.815], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 73 (7,3) to 172.19.243.186 (x: [0.700, 0.800], y: [0.815, 1.087], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 74 (7,4) to 172.19.243.186 (x: [0.700, 0.800], y: [1.087, 1.359], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 75 (7,5) to 172.19.243.186 (x: [0.700, 0.800], y: [1.359, 1.631], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 76 (7,6) to 172.19.243.186 (x: [0.700, 0.800], y: [1.631, 1.903], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 77 (7,7) to 172.19.243.186 (x: [0.700, 0.800], y: [1.903, 2.175], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 78 (7,8) to 172.19.243.186 (x: [0.700, 0.800], y: [2.175, 2.446], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 79 (7,9) to 172.19.243.186 (x: [0.700, 0.800], y: [2.446, 2.718], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 80 (8,0) to 172.19.243.186 (x: [0.800, 0.900], y: [0.000, 0.272], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 81 (8,1) to 172.19.243.186 (x: [0.800, 0.900], y: [0.272, 0.544], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 82 (8,2) to 172.19.243.186 (x: [0.800, 0.900], y: [0.544, 0.815], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 83 (8,3) to 172.19.243.186 (x: [0.800, 0.900], y: [0.815, 1.087], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 84 (8,4) to 172.19.243.186 (x: [0.800, 0.900], y: [1.087, 1.359], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 85 (8,5) to 172.19.243.186 (x: [0.800, 0.900], y: [1.359, 1.631], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 86 (8,6) to 172.19.243.186 (x: [0.800, 0.900], y: [1.631, 1.903], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 87 (8,7) to 172.19.243.186 (x: [0.800, 0.900], y: [1.903, 2.175], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 88 (8,8) to 172.19.243.186 (x: [0.800, 0.900], y: [2.175, 2.446], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 89 (8,9) to 172.19.243.186 (x: [0.800, 0.900], y: [2.446, 2.718], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 90 (9,0) to 172.19.243.186 (x: [0.900, 1.000], y: [0.000, 0.272], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 91 (9,1) to 172.19.243.186 (x: [0.900, 1.000], y: [0.272, 0.544], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 92 (9,2) to 172.19.243.186 (x: [0.900, 1.000], y: [0.544, 0.815], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 93 (9,3) to 172.19.243.186 (x: [0.900, 1.000], y: [0.815, 1.087], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 94 (9,4) to 172.19.243.186 (x: [0.900, 1.000], y: [1.087, 1.359], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 95 (9,5) to 172.19.243.186 (x: [0.900, 1.000], y: [1.359, 1.631], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 96 (9,6) to 172.19.243.186 (x: [0.900, 1.000], y: [1.631, 1.903], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 97 (9,7) to 172.19.243.186 (x: [0.900, 1.000], y: [1.903, 2.175], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 98 (9,8) to 172.19.243.186 (x: [0.900, 1.000], y: [2.175, 2.446], points: 100000)
+[2026-12-05 13:01:09][DEBUG][src/client.c:208:compute_integral_distributed]: 
+Sending rect 99 (9,9) to 172.19.243.186 (x: [0.900, 1.000], y: [2.446, 2.718], points: 100000)
+[2026-12-05 13:01:12][DEBUG][src/client.c:240:compute_integral_distributed]: 
+Processed 100/100 rectangles successfully
+[2026-12-05 13:01:12][DEBUG][src/client_main.c:59:main]: 
+Client finished successfully

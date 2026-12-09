@@ -1,0 +1,586 @@
+[2026-12-05 13:01:06][DEBUG][src/server_main.c:63:main]: 
+Starting Monte Carlo computation server
+[2026-12-05 13:01:06][DEBUG][src/server_main.c:64:main]: 
+UDP discovery port: 8123
+[2026-12-05 13:01:06][DEBUG][src/server_main.c:65:main]: 
+TCP task port: 8125
+[2026-12-05 13:01:06][DEBUG][src/udp_discovery.c:137:start_udp_discovery_server]: 
+UDP discovery server listening on port 8123
+[2026-12-05 13:01:06][DEBUG][src/tcp_server.c:119:start_tcp_task_server]: 
+TCP task server listening on port 8125
+[2026-12-05 13:01:06][DEBUG][src/udp_discovery.c:146:start_udp_discovery_server]: 
+Server has 8 cores
+[2026-12-05 13:01:07][DEBUG][src/udp_discovery.c:166:start_udp_discovery_server]: 
+Sent discovery response to 172.19.243.186
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:40872
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:40864
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:40878
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:40880
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:44:handle_client]: 
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.000, 0.100] x [0.815, 1.087], points: 100000
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:40902
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:40894
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:40916
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.000, 0.100] x [2.175, 2.446], points: 100000
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:44:handle_client]: 
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:40896
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.000, 0.100] x [2.446, 2.718], points: 100000
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.000, 0.100] x [1.359, 1.631], points: 100000
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.000, 0.100] x [1.087, 1.359], points: 100000
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:40946
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:40956
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:40960
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:40978
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.000000000000000
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.100, 0.200] x [0.544, 0.815], points: 100000
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.000000000000000
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.000, 0.100] x [1.903, 2.175], points: 100000
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.100, 0.200] x [0.000, 0.272], points: 100000
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284591
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.100, 0.200] x [0.272, 0.544], points: 100000
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.000000000000000
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.000000000000000
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:40976
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:40998
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41012
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41016
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.000, 0.100] x [1.631, 1.903], points: 100000
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41030
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41038
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41052
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41068
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.100, 0.200] x [2.446, 2.718], points: 100000
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41082
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41088
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.200, 0.300] x [0.544, 0.815], points: 100000
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41090
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.200, 0.300] x [1.359, 1.631], points: 100000
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41396
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41424
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41418
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41438
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41454
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.100, 0.200] x [0.815, 1.087], points: 100000
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41464
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41474
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284591
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.023511778675257
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.100, 0.200] x [1.631, 1.903], points: 100000
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.100, 0.200] x [1.903, 2.175], points: 100000
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.500, 0.600] x [2.175, 2.446], points: 100000
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.500, 0.600] x [2.446, 2.718], points: 100000
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41480
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41486
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41502
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.000000000000000
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.000000000000000
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.600, 0.700] x [0.272, 0.544], points: 100000
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.000144884421457
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.000000000000000
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.000000000000000
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.000000000000000
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:09][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.000000000000000
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.500, 0.600] x [0.272, 0.544], points: 100000
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.500, 0.600] x [1.631, 1.903], points: 100000
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.010330286432693
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.000000000000000
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.600, 0.700] x [1.903, 2.175], points: 100000
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.100, 0.200] x [1.359, 1.631], points: 100000
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.200, 0.300] x [1.903, 2.175], points: 100000
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:44:handle_client]: 
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.100, 0.200] x [1.087, 1.359], points: 100000
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.000000000000000
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.000000000000000
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:44:handle_client]: 
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.003124936789997
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.500, 0.600] x [0.544, 0.815], points: 100000
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.007530999805746
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.500, 0.600] x [1.087, 1.359], points: 100000
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:81:handle_client]: 
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.000000000000000
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41498
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41522
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.600, 0.700] x [0.544, 0.815], points: 100000
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.600, 0.700] x [1.631, 1.903], points: 100000
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: [2026-12-05 13:01:10][DEBUG][src/tcp_server.c:44:handle_client]: 
+New connection from 172.19.243.186:41512
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.025427895536137
+
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41534
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41546
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.600, 0.700] x [0.815, 1.087], points: 100000
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:44:handle_client]: 
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.500, 0.600] x [1.359, 1.631], points: 100000
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41538
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.700, 0.800] x [0.544, 0.815], points: 100000
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:81:handle_client]: 
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41558
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.800, 0.900] x [0.000, 0.272], points: 100000
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41564
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.600, 0.700] x [1.359, 1.631], points: 100000
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41572
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41594
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41578
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.800, 0.900] x [1.087, 1.359], points: 100000
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.700, 0.800] x [0.815, 1.087], points: 100000
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.800, 0.900] x [0.272, 0.544], points: 100000
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.000000000000000
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.600, 0.700] x [0.000, 0.272], points: 100000
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:81:handle_client]: 
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41066
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.200, 0.300] x [0.000, 0.272], points: 100000
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41210
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41100
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.300, 0.400] x [1.359, 1.631], points: 100000
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.200, 0.300] x [2.175, 2.446], points: 100000
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41144
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41180
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41156
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:44:handle_client]: 
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41118
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.300, 0.400] x [0.272, 0.544], points: 100000
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.300, 0.400] x [0.815, 1.087], points: 100000
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:44:handle_client]: 
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41236
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.006117765083130
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41196
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.300, 0.400] x [2.175, 2.446], points: 100000
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41166
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41130
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41222
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.200, 0.300] x [0.272, 0.544], points: 100000
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.000000000000000
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:44:handle_client]: 
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284591
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.300, 0.400] x [1.087, 1.359], points: 100000
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.000000000000000
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.000000000000000
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.000000000000000
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027153460840843
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.300, 0.400] x [0.544, 0.815], points: 100000
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:81:handle_client]: 
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.200, 0.300] x [0.815, 1.087], points: 100000
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:10][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41802
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+Received task: [[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:44:handle_client]: 
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.700, 0.800] x [1.359, 1.631], points: 100000
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41822
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41842
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41786
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.800, 0.900] x [0.544, 0.815], points: 100000
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41702
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.900, 1.000] x [0.272, 0.544], points: 100000
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:81:handle_client]: [2026-12-05 13:01:11][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+Received task: [0.900, 1.000] x [0.000, 0.272], points: 100000
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:44:handle_client]: 
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41318
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:44:handle_client]: [2026-12-05 13:01:11][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.500, 0.600] x [0.000, 0.272], points: 100000
+
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41292
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41226
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41816
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.300, 0.400] x [1.631, 1.903], points: 100000
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41814
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.700, 0.800] x [0.000, 0.272], points: 100000
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41306
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.700, 0.800] x [0.272, 0.544], points: 100000
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.400, 0.500] x [0.544, 0.815], points: 100000
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.000000000000000
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.600, 0.700] x [2.446, 2.718], points: 100000
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.400, 0.500] x [1.631, 1.903], points: 100000
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.000000000000000
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41646
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41766
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.800, 0.900] x [1.903, 2.175], points: 100000
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41764
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41748
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:44:handle_client]: 
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41732
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.900, 1.000] x [1.631, 1.903], points: 100000
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.900, 1.000] x [2.446, 2.718], points: 100000
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.000000000000000
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.013965716550074
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.400, 0.500] x [1.359, 1.631], points: 100000
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.900, 1.000] x [1.903, 2.175], points: 100000
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.000091877925802
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284591
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.020864172174337
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+Received task: [[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:44:handle_client]: 
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41708
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.800, 0.900] x [0.815, 1.087], points: 100000
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41340
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.800, 0.900] x [2.446, 2.718], points: 100000
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41308
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.400, 0.500] x [1.087, 1.359], points: 100000
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.400, 0.500] x [1.903, 2.175], points: 100000
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.000000000000000
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41278
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.400, 0.500] x [0.815, 1.087], points: 100000
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.400, 0.500] x [0.000, 0.272], points: 100000
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.000036968632867
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41288
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41386
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.400, 0.500] x [0.272, 0.544], points: 100000
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.400, 0.500] x [2.175, 2.446], points: 100000
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41598
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.500, 0.600] x [0.815, 1.087], points: 100000
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41610
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.800, 0.900] x [1.359, 1.631], points: 100000
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41690
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41712
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41724
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41224
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41262
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.300, 0.400] x [2.446, 2.718], points: 100000
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.800, 0.900] x [1.631, 1.903], points: 100000
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:44:handle_client]: 
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.000000000000000
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.300, 0.400] x [1.903, 2.175], points: 100000
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.016524707063385
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.900, 1.000] x [0.815, 1.087], points: 100000
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.000000000000000
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.000000000000000
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.900, 1.000] x [1.087, 1.359], points: 100000
+[2026-12-05 13:01:11][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
+[2026-12-05 13:01:12][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41304
+[2026-12-05 13:01:12][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41630
+[2026-12-05 13:01:12][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.200, 0.300] x [1.087, 1.359], points: 100000
+[2026-12-05 13:01:12][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41666
+[2026-12-05 13:01:12][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41652
+[2026-12-05 13:01:12][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.700, 0.800] x [2.175, 2.446], points: 100000
+[2026-12-05 13:01:12][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41674
+[2026-12-05 13:01:12][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.700, 0.800] x [1.903, 2.175], points: 100000
+[2026-12-05 13:01:12][DEBUG][src/tcp_server.c:138:start_tcp_task_server]: 
+New connection from 172.19.243.186:41626
+[2026-12-05 13:01:12][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.700, 0.800] x [2.446, 2.718], points: 100000
+[2026-12-05 13:01:12][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.700, 0.800] x [1.631, 1.903], points: 100000
+[2026-12-05 13:01:12][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.000604817706832
+[2026-12-05 13:01:12][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.019687699798980
+[2026-12-05 13:01:12][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.000000000000000
+[2026-12-05 13:01:12][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.020863084861606
+[2026-12-05 13:01:12][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284591
+[2026-12-05 13:01:12][DEBUG][src/tcp_server.c:44:handle_client]: 
+Received task: [0.700, 0.800] x [1.087, 1.359], points: 100000
+[2026-12-05 13:01:12][DEBUG][src/tcp_server.c:81:handle_client]: 
+Sent result: 0.027182818284590
