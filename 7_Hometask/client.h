@@ -1,6 +1,25 @@
 #ifndef CLIENT_H
 #define CLIENT_H
 
+#include <stdbool.h>
+
+#include "consts.h"
+
+typedef struct {
+    char txPath[FIFO_PATH_LENGTH];
+    char rxPath[FIFO_PATH_LENGTH];
+    int txFd;
+    int rxFd;
+    bool txCreated;
+    bool rxCreated;
+} ClientState;
+
+errorCode_t initClient(ClientState *client);
+
+errorCode_t registerOnServer(ClientState *client, const char *registrationPath);
+
+errorCode_t cleanClient(ClientState *client);
+
 int runClient(const char *registrationPath, const char *filename, const char *outputPath);
 
 #endif
