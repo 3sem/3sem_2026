@@ -319,7 +319,7 @@ int process_inotify_events(MonitorState *state) {
                 }
 
                 // Ignore restored files (files with _restored_N pattern)
-                if (strstr(basename, "_restored_") != NULL) {
+                if (strstr(basename, "_restored_", 9) == 0) {
                     i += (size_t)INOTIFY_EVENT_SIZE + (size_t)event->len;
                     continue;
                 }

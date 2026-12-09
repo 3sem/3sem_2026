@@ -214,8 +214,12 @@ int process_command(Command *cmd, MonitorState *state, char *response, size_t re
                     snprintf(restored_filename, sizeof(restored_filename), "%.*s_restored_%d%s",
                              (int)name_len, file_basename, cmd->arg, dot);
                 } else {
-                    snprintf(restored_filename, sizeof(restored_filename), "%s_restored_%d",
-                             file_basename, cmd->arg);
+                    unsigned int hash = 0;
+                    for (const char *p = file_basename; *p; p++) {
+                        hash = hash * 31 + *p;
+                    }
+                    snprintf(restored_filename, sizeof(restored_filename), "restored_%08x_%d",
+                            hash, cmd->arg);
                 }
 
                 snprintf(response, response_len,
