@@ -23,14 +23,14 @@ struct message {
     char data[];
 };
 
-static double now_seconds(void)
+double now_seconds(void)
 {
     struct timespec moment;
     clock_gettime(CLOCK_MONOTONIC, &moment);
     return (double)moment.tv_sec + (double)moment.tv_nsec / 1e9;
 }
 
-static int write_all(int fd, const void *data, size_t size)
+int write_all(int fd, const void *data, size_t size)
 {
     const char *bytes = data;
     size_t done = 0;
@@ -47,7 +47,7 @@ static int write_all(int fd, const void *data, size_t size)
     return 0;
 }
 
-static ssize_t read_some(int fd, void *data, size_t size)
+ssize_t read_some(int fd, void *data, size_t size)
 {
     ssize_t result;
     do {
@@ -56,7 +56,7 @@ static ssize_t read_some(int fd, void *data, size_t size)
     return result;
 }
 
-static int wait_child(pid_t child)
+int wait_child(pid_t child)
 {
     int status;
     while (waitpid(child, &status, 0) == -1 && errno == EINTR)
@@ -64,7 +64,7 @@ static int wait_child(pid_t child)
     return WIFEXITED(status) ? WEXITSTATUS(status) : 1;
 }
 
-static size_t message_max(void)
+size_t message_max(void)
 {
     size_t value = 8192;
     FILE *file = fopen("/proc/sys/kernel/msgmax", "r");
@@ -77,7 +77,7 @@ static size_t message_max(void)
     return value;
 }
 
-static int transfer(int input, int output, size_t buffer_size)
+int transfer(int input, int output, size_t buffer_size)
 {
     int id = msgget(IPC_PRIVATE, IPC_CREAT | 0600);
     if (id == -1) {

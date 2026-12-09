@@ -9,7 +9,7 @@
 /*
  * Разбивает строку по пробелам на аргументы. Массив растёт по мере надобности.
  */
-static char **split_words(char *text)
+char **split_words(char *text)
 {
     size_t capacity = 16;
     size_t count = 0;
@@ -42,7 +42,7 @@ static char **split_words(char *text)
  * пробелам на аргументы, и выполняет конвейер через fork/execvp.
  * Возвращает код последнего процесса.
  */
-static int run_line(char *line)
+int run_line(char *line)
 {
     char *commands[MAX_COMMANDS];
     int command_count = 0;

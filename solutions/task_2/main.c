@@ -20,7 +20,7 @@ typedef struct {
     int output;
 } duplex;
 
-static int duplex_create(duplex ends[2])
+int duplex_create(duplex ends[2])
 {
     int forward[2];
     int backward[2];
@@ -38,13 +38,13 @@ static int duplex_create(duplex ends[2])
     return 0;
 }
 
-static void duplex_destroy(duplex *channel)
+void duplex_destroy(duplex *channel)
 {
     close(channel->input);
     close(channel->output);
 }
 
-static int write_all(int fd, const void *data, size_t size)
+int write_all(int fd, const void *data, size_t size)
 {
     const char *bytes = data;
     size_t done = 0;
@@ -61,7 +61,7 @@ static int write_all(int fd, const void *data, size_t size)
     return 0;
 }
 
-static int read_all(int fd, void *data, size_t size)
+int read_all(int fd, void *data, size_t size)
 {
     char *bytes = data;
     size_t done = 0;
@@ -82,7 +82,7 @@ static int read_all(int fd, void *data, size_t size)
     return 0;
 }
 
-static int duplex_send(duplex *channel, const void *data, uint32_t size)
+int duplex_send(duplex *channel, const void *data, uint32_t size)
 {
     if (write_all(channel->output, &size, sizeof(size)) == -1)
         return -1;
@@ -91,7 +91,7 @@ static int duplex_send(duplex *channel, const void *data, uint32_t size)
     return 0;
 }
 
-static int duplex_receive(duplex *channel, void *data, uint32_t capacity,
+int duplex_receive(duplex *channel, void *data, uint32_t capacity,
                           uint32_t *size)
 {
     if (read_all(channel->input, size, sizeof(*size)) == -1)
@@ -106,7 +106,7 @@ static int duplex_receive(duplex *channel, void *data, uint32_t capacity,
 }
 
 /* Читает до want байт; меньше возвращает только в конце файла. */
-static ssize_t read_block(int fd, void *data, size_t want)
+ssize_t read_block(int fd, void *data, size_t want)
 {
     char *bytes = data;
     size_t done = 0;
@@ -125,7 +125,7 @@ static ssize_t read_block(int fd, void *data, size_t want)
     return (ssize_t)done;
 }
 
-static double now_seconds(void)
+double now_seconds(void)
 {
     struct timeval tv;
     gettimeofday(&tv, NULL);

@@ -24,19 +24,19 @@ typedef struct {
     unsigned long long points;
 } worker;
 
-static double now_seconds(void)
+double now_seconds(void)
 {
     struct timespec moment;
     clock_gettime(CLOCK_MONOTONIC, &moment);
     return (double)moment.tv_sec + (double)moment.tv_nsec / 1e9;
 }
 
-static double uniform(unsigned int *state)
+double uniform(unsigned int *state)
 {
     return rand_r(state) / (double)RAND_MAX;
 }
 
-static void *worker_main(void *argument)
+void *worker_main(void *argument)
 {
     worker *task = argument;
     unsigned int state = 12345u + (unsigned int)task->index * 7919u;
