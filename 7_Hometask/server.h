@@ -6,6 +6,7 @@
 #include <stdatomic.h>
 #include <pthread.h>
 #include <signal.h>
+#include <sys/select.h>
 
 #include "consts.h"
 
@@ -43,6 +44,8 @@ errorCode_t initServerSignals(Server *server);
 errorCode_t cleanServerSignals(Server *server);
 
 errorCode_t serverLoop(Server *server);
+
+int prepareReadSet(const Server *server, fd_set *readSet);
 
 errorCode_t handleGETCommand(void *context, char *line);
 

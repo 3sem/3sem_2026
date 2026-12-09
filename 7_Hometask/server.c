@@ -66,6 +66,29 @@ errorCode_t initServerSignals(Server *server) {
     return errSUCCESS;
 }
 
+int prepareReadSet(const Server *server, fd_set *readSet) {
+    assert(server);
+    assert(readSet);
+
+    FD_ZERO(readSet);
+    FD_SET(server->registrationFd, readSet);
+    FD_SET(server->signalFd, readSet);
+
+    int maxFd = server->registrationFd;
+    if (server->signalFd > maxFd) {
+        maxFd = server->signalFd;
+    }
+    for (size_t i = 0; i < server->clientCount; ++i) {
+        int fd = server->clients[i].txFd;
+        FD_SET(fd, readSet);
+        if (fd > maxFd) {
+            maxFd = fd;
+        }
+    }
+
+    return maxFd;
+}
+
 errorCode_t serverLoop(Server *server) {
     assert(server);
 
@@ -77,25 +100,10 @@ errorCode_t serverLoop(Server *server) {
     CommandBuffer input = {0};
     while (1) {
         fd_set readySet;
-        FD_ZERO(&readySet);
-        FD_SET(server->registrationFd, &readySet);
-        FD_SET(server->signalFd, &readySet);
-
-        int maxFd = server->registrationFd;
-        if (server->signalFd > maxFd) {
-            maxFd = server->signalFd;
-        }
         size_t clientCount = server->clientCount;
-        for (size_t i = 0; i < clientCount; ++i) {
-            int fd = server->clients[i].txFd;
-            FD_SET(fd, &readySet);
-            if (fd > maxFd) {
-                maxFd = fd;
-            }
-        }
+        int maxFd = prepareReadSet(server, &readySet);
 
-        int readyCount = select(maxFd + 1,
-                                &readySet, NULL, NULL, NULL);
+        int readyCount = select(maxFd + 1, &readySet, NULL, NULL, NULL);
         if (readyCount == -1) {
             if (errno == EINTR) {
                 continue;
