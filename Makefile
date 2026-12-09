@@ -1,20 +1,19 @@
-CC      := gcc
-CFLAGS  := -Wall -Wextra -Werror -O2 -std=gnu11
+CC      = gcc
+CFLAGS  = -Wall -Wextra -O3 -pthread
+LDFLAGS =
+LIBS    =
 
-TARGET  := dir_watcher
-SRCS    := main.c watch_engine.c fs_snapshot.c cmd_channel.c daemon_utils.c
-OBJS    := $(SRCS:.c=.o)
-HDRS    := src_common.h watch_engine.h
+TARGETS = progA progB
 
-.PHONY: all clean
+all: $(TARGETS)
 
-all: $(TARGET)
+progA: progA.c common.h
+	$(CC) $(CFLAGS) progA.c -o $@ $(LDFLAGS) $(LIBS)
 
-$(TARGET): $(OBJS)
-	$(CC) $(CFLAGS) -o $@ $(OBJS)
-
-%.o: %.c $(HDRS)
-	$(CC) $(CFLAGS) -c $< -o $@
+progB: progB.c common.h
+	$(CC) $(CFLAGS) progB.c -o $@ $(LDFLAGS) $(LIBS)
 
 clean:
-	rm -f $(OBJS) $(TARGET)
+	rm -f $(TARGETS)
+
+.PHONY: all clean
