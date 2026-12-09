@@ -1,0 +1,18 @@
+Benchmark: points=100000000, reps=5
+Threads to test: [1 2 4 8 16 32 64]
+Threads  Time_avg     Time_std     Integral_avg     Integral_std    
+--------------------------------------------------------------------------------
+Running 1 threads... Done.
+1        1.933431     0.462556     0.333330192      0.000012105     
+Running 2 threads... Done.
+2        1.203029     0.373994     0.333322662      0.000019590     
+Running 4 threads... Done.
+4        0.848755     0.147166     0.333329018      0.000017800     
+Running 8 threads... Done.
+8        0.717082     0.039296     0.333310542      0.000018682     
+Running 16 threads... Done.
+16       0.707068     0.028724     0.333349032      0.000043941     
+Running 32 threads... Done.
+32       0.706686     0.026041     0.333279392      0.000027864     
+Running 64 threads... Done.
+64       0.693011     0.032768     0.333351404      0.000025452     
