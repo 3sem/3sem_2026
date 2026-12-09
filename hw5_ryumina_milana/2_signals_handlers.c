@@ -9,7 +9,7 @@ static int set_sigaction(int signal, void (*handler)(int)) {
 
     sa.sa_handler = handler;
     sigemptyset(&sa.sa_mask);
-    sa.sa_flags = 0;
+    sa.sa_flags = SA_RESTART;
 
     return sigaction(signal, &sa, NULL);
 }
@@ -53,9 +53,11 @@ void producer_handler(int sig __attribute__((unused)), siginfo_t *info, void *uc
         union sigval sv = {};
         sv.sival_int = chunk_num;
         if (sigqueue(sh_data->pid, SIG_CONSUMER, sv) == -1) {
-            fprintf(stderr, "sigqueue to consumer: %s\n", strerror(errno));
-            sh_data->producer_ended = PROD_END_FAIL;
-            return;
+        // Просто пишем фиксированную строку. Не форматируем errno.
+        const char msg[] = "sigqueue to consumer failed\n";
+        write(STDERR_FILENO, msg, sizeof(msg) - 1);
+        sh_data->producer_ended = PROD_END_FAIL;
+        return;
         }
     } else {
 
