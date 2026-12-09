@@ -1,0 +1,1 @@
+/usr/bin/cc -g -Wl,--dependency-file=CMakeFiles/ipc_bench.dir/link.d CMakeFiles/ipc_bench.dir/main.c.o CMakeFiles/ipc_bench.dir/ipc_bench.c.o -o ipc_bench

@@ -1,0 +1,4 @@
+/home/kramer/repos/Operation Systems 3 sem tasks/Operation_systems-tasks/task_3/build/CMakeFiles/ipc_bench.dir
+/home/kramer/repos/Operation Systems 3 sem tasks/Operation_systems-tasks/task_3/build/CMakeFiles/run_tests.dir
+/home/kramer/repos/Operation Systems 3 sem tasks/Operation_systems-tasks/task_3/build/CMakeFiles/edit_cache.dir
+/home/kramer/repos/Operation Systems 3 sem tasks/Operation_systems-tasks/task_3/build/CMakeFiles/rebuild_cache.dir
