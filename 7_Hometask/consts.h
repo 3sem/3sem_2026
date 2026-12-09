@@ -3,6 +3,13 @@
 
 #include <sys/types.h>
 
+typedef enum errorCode_t {
+    errSUCCESS = 0,
+    errREAD,
+    errWRITE,
+    errEOF,
+} errorCode_t;
+
 enum {
     MAX_CLIENTS = 64,
     MAX_COMMAND_LENGTH = 256,
