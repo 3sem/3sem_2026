@@ -12,7 +12,7 @@
 
 int create_fifo_with_path(const char *fifo_path) {
     char path_copy[256] = "";
-    strncpy(path_copy, fifo_path, sizeof(path_copy));
+    snprintf(path_copy, sizeof(path_copy), "%s", fifo_path);
 
     char *last_slash = strrchr(path_copy, '/');
     if (last_slash != NULL) {

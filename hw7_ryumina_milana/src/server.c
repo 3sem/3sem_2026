@@ -228,20 +228,8 @@ void process_client_command(int client_id, const char *command) {
         strncpy(task->filename, filename, sizeof(task->filename) - 1);
         task->filename[sizeof(task->filename) - 1] = '\0';
 
-        // Используем пул потоков для задачи со звездочкой
-        if (global_pool != NULL) {
-            // Передаем обертку, а не саму функцию
-            thread_pool_add(global_pool, thread_pool_worker_wrapper, task);
-        } else {
-            // Запасной вариант
-            pthread_t thread = {0};
-            if (pthread_create(&thread, NULL, send_file_to_client, task) != 0) {
-                ELOG("Failed to create thread for file transfer: %s", strerror(errno));
-                free(task);
-                return;
-            }
-            pthread_detach(thread);
-        }
+    // Используем пул потоков для задачи со звездочкой
+    thread_pool_add(global_pool, thread_pool_worker_wrapper, task);
     } else {
         WLOG("Unknown command from client %d: %s", client_id, cmd_copy);
     }
