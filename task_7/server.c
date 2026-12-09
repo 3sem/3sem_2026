@@ -60,27 +60,6 @@ static void *send_file(void *arg)
     return NULL;
 }
 
-#define WORKERS 8
-static Request *queue[CLIENTS];
-static int head, tail, count;
-static pthread_cond_t available = PTHREAD_COND_INITIALIZER;
-
-static void *worker(void *arg)
-{
-    (void)arg;
-    for (;;) {
-        pthread_mutex_lock(&lock);
-        while (!count)
-            pthread_cond_wait(&available, &lock);
-        Request *req = queue[head];
-        head = (head + 1) % CLIENTS;
-        count--;
-        pthread_mutex_unlock(&lock);
-        send_file(req);
-    }
-    return NULL;
-}
-
 static int open_fifo(const char *path)
 {
     int fd = open(path, O_RDWR | O_NOFOLLOW);
@@ -134,16 +113,6 @@ int main(void)
     sigemptyset(&sa.sa_mask);
     sigaction(SIGINT, &sa, NULL);
     sigaction(SIGTERM, &sa, NULL);
-    for (int i = 0; i < WORKERS; i++) {
-        pthread_t thread;
-        if (pthread_create(&thread, NULL, worker, NULL) != 0) {
-            fprintf(stderr, "Cannot create worker\n");
-            close(control);
-            unlink(CONTROL);
-            return 1;
-        }
-        pthread_detach(thread);
-    }
     puts("Server started");
 
     while (running) {
@@ -188,11 +157,18 @@ int main(void)
             req->client = c;
             pthread_mutex_lock(&lock);
             c->busy = 1;
-            queue[tail] = req;
-            tail = (tail + 1) % CLIENTS;
-            count++;
-            pthread_cond_signal(&available);
             pthread_mutex_unlock(&lock);
+            pthread_t thread;
+            if (pthread_create(&thread, NULL, send_file, req) == 0)
+                pthread_detach(thread);
+            else {
+                free(req);
+                int64_t error = -1;
+                write_all(c->rx, &error, sizeof(error));
+                pthread_mutex_lock(&lock);
+                c->busy = 0;
+                pthread_mutex_unlock(&lock);
+            }
         }
     }
     unlink(CONTROL);
