@@ -41,21 +41,31 @@ errorCode_t initServer(Server *server, const char *registrationPath) {
     return errSUCCESS;
 }
 
-errorCode_t waitRegistration(Server *server) {
+errorCode_t serverLoop(Server *server) {
     assert(server);
 
-    fd_set serverSet;
-    FD_ZERO(&serverSet);
     if (server->registrationFd >= FD_SETSIZE) {
         fprintf(stderr, "Registration descriptor is too large for select\n");
         return errSELECT;
     }
-    FD_SET(server->registrationFd, &serverSet);
 
     CommandBuffer input = {0};
     while (1) {
-        fd_set readySet = serverSet;
-        int readyCount = select(server->registrationFd + 1,
+        fd_set readySet;
+        FD_ZERO(&readySet);
+        FD_SET(server->registrationFd, &readySet);
+
+        int maxFd = server->registrationFd;
+        size_t clientCount = server->clientCount;
+        for (size_t i = 0; i < clientCount; ++i) {
+            int fd = server->clients[i].txFd;
+            FD_SET(fd, &readySet);
+            if (fd > maxFd) {
+                maxFd = fd;
+            }
+        }
+
+        int readyCount = select(maxFd + 1,
                                 &readySet, NULL, NULL, NULL);
         if (readyCount == -1) {
             if (errno == EINTR) {
@@ -66,11 +76,22 @@ errorCode_t waitRegistration(Server *server) {
         }
 
         if (FD_ISSET(server->registrationFd, &readySet)) {
-            errorCode_t result = handleRegistrations(server, &input);
+            errorCode_t result = handleRegistrationCommand(server, &input);
             if (result != errSUCCESS) {
                 return result;
             }
+        }
 
+        for (size_t i = 0; i < clientCount; ++i) {
+            int fd = server->clients[i].txFd;
+            if (!FD_ISSET(fd, &readySet)) {
+                continue;
+            }
+
+            errorCode_t result = handleGetCommand(&server->clients[i]);
+            if (result != errSUCCESS) {
+                return result;
+            }
         }
     }
 
@@ -122,7 +143,7 @@ int runServer(const char *registrationPath) {
         return result;
     }
 
-    result = waitRegistration(&server);
+    result = serverLoop(&server);
     errorCode_t cleanupResult = cleanServer(&server, registrationPath);
     return result == errSUCCESS ? cleanupResult : result;
 }
@@ -136,12 +157,11 @@ errorCode_t registerClient(Server *server, char *command) {
     }
 
     char *savePtr = NULL;
-    const char *cmdDelim = " \t\r\n";
 
-    char *commandName = strtok_r(command, cmdDelim, &savePtr);
-    char *txPath = strtok_r(NULL, cmdDelim, &savePtr);
-    char *rxPath = strtok_r(NULL, cmdDelim, &savePtr);
-    char *extra = strtok_r(NULL, cmdDelim, &savePtr);
+    char *commandName = strtok_r(command, COMMAND_DELIMITERS, &savePtr);
+    char *txPath = strtok_r(NULL, COMMAND_DELIMITERS, &savePtr);
+    char *rxPath = strtok_r(NULL, COMMAND_DELIMITERS, &savePtr);
+    char *extra = strtok_r(NULL, COMMAND_DELIMITERS, &savePtr);
 
     if (!commandName || strcmp(commandName, "REGISTER") != 0 ||
         !txPath || !rxPath || extra) {
@@ -175,12 +195,13 @@ errorCode_t registerClient(Server *server, char *command) {
 
     server->clients[server->clientCount].txFd = txFd;
     server->clients[server->clientCount].rxFd = rxFd;
+    server->clients[server->clientCount].input = (CommandBuffer){0};
     server->clientCount++;
 
     return errSUCCESS;
 }
 
-errorCode_t handleRegistrations(Server *server, CommandBuffer *input) {
+errorCode_t handleRegistrationCommand(Server *server, CommandBuffer *input) {
     assert(server);
     assert(input);
 
@@ -208,6 +229,60 @@ errorCode_t handleRegistrations(Server *server, CommandBuffer *input) {
         } else {
             if (input->length == sizeof(input->line) - 1) {
                 fprintf(stderr, "Registration command is too long\n");
+                return errCOMMAND;
+            }
+            input->line[input->length++] = buffer[i];
+        }
+    }
+    return errSUCCESS;
+}
+
+errorCode_t handleClientCommand(Client *client, char *line) {
+    assert(client);
+    assert(line);
+
+    char *savePtr = NULL;
+
+    char *commandName = strtok_r(line, COMMAND_DELIMITERS, &savePtr);
+    char *filename = strtok_r(NULL, COMMAND_DELIMITERS, &savePtr);
+    char *extra = strtok_r(NULL, COMMAND_DELIMITERS, &savePtr);
+
+    if (!commandName || strcmp(commandName, "GET") != 0 || !filename || extra) {
+        return errCOMMAND;
+    }
+
+    printf("Send file %s to fd %d\n", filename, client->rxFd);
+    return errSUCCESS;
+}
+
+errorCode_t handleGetCommand(Client *client) {
+    assert(client);
+
+    char buffer[MAX_COMMAND_LENGTH];
+    ssize_t readBytes = read(client->txFd, buffer, sizeof(buffer));
+    if (readBytes == -1) {
+        if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK) {
+            return errSUCCESS;
+        }
+        perror("read client TX");
+        return errREAD;
+    }
+    if (readBytes == 0) {
+        return errEOF;
+    }
+
+    CommandBuffer *input = &client->input;
+    for (ssize_t i = 0; i < readBytes; ++i) {
+        if (buffer[i] == '\n') {
+            input->line[input->length] = '\0';
+            errorCode_t result = handleClientCommand(client, input->line);
+            if (result != errSUCCESS) {
+                fprintf(stderr, "Client command failed: %d\n", result);
+            }
+            input->length = 0;
+        } else {
+            if (input->length == sizeof(input->line) - 1) {
+                fprintf(stderr, "Client command is too long\n");
                 return errCOMMAND;
             }
             input->line[input->length++] = buffer[i];

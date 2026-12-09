@@ -13,6 +13,7 @@ typedef struct {
 typedef struct {
     int txFd;
     int rxFd;
+    CommandBuffer input;
 } Client;
 
 typedef struct {
@@ -23,9 +24,13 @@ typedef struct {
 
 errorCode_t initServer(Server *server, const char *registrationPath);
 
-errorCode_t waitRegistration(Server *server);
+errorCode_t serverLoop(Server *server);
 
-errorCode_t handleRegistrations(Server *server, CommandBuffer *input);
+errorCode_t handleRegistrationCommand(Server *server, CommandBuffer *input);
+
+errorCode_t handleGetCommand(Client *client);
+
+errorCode_t handleClientCommand(Client *client, char *line);
 
 errorCode_t cleanServer(Server *server, const char *registrationPath);
 

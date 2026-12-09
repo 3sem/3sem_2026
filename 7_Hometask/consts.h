@@ -29,4 +29,6 @@ static const mode_t PRIVATE_FIFO_MODE = 0600;
 
 static const int INIT_FD = -1;
 
+static const char COMMAND_DELIMITERS[] = " \t\r\n";
+
 #endif
