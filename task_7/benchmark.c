@@ -18,6 +18,12 @@ static double now(void)
     return t.tv_sec + t.tv_nsec / 1e9;
 }
 
+static int compare(const void *a, const void *b)
+{
+    double x = *(const double *)a, y = *(const double *)b;
+    return (x > y) - (x < y);
+}
+
 static int measure(int n)
 {
     struct pollfd *p = calloc(n, sizeof(*p));
@@ -46,23 +52,35 @@ static int measure(int n)
     }
     uint64_t one = 1;
     if (write(p[n-1].fd, &one, sizeof(one)) != sizeof(one)) goto done;
-    double start = now();
-    for (int i = 0; i < RUNS; i++)
-        if (poll(p, n, 0) != 1) goto done;
-    double poll_time = (now() - start) * 1e6 / RUNS;
-    start = now();
-    for (int i = 0; i < RUNS; i++) {
-        fd_set set = base;
-        struct timeval timeout = {0, 0};
-        if (select(max + 1, &set, NULL, NULL, &timeout) != 1) goto done;
+    double times[3][5];
+    for (int s = -1; s < 5; s++) {
+        for (int j = 0; j < 3; j++) {
+            int method = (j + s + 3) % 3;
+            int runs = s < 0 ? 1000 : RUNS;
+            double start = now();
+            for (int i = 0; i < runs; i++) {
+                int ready;
+                if (method == 0) ready = poll(p, n, 0);
+                else if (method == 1) {
+                    fd_set set = base;
+                    struct timeval timeout = {0, 0};
+                    ready = select(max + 1, &set, NULL, NULL, &timeout);
+                } else {
+                    struct epoll_event event;
+                    ready = epoll_wait(ep, &event, 1, 0);
+                }
+                if (ready != 1) goto done;
+            }
+            double elapsed = (now() - start) * 1e6 / runs;
+            if (s >= 0) times[method][s] = elapsed;
+        }
     }
-    double select_time = (now() - start) * 1e6 / RUNS;
-    struct epoll_event event;
-    start = now();
-    for (int i = 0; i < RUNS; i++)
-        if (epoll_wait(ep, &event, 1, 0) != 1) goto done;
-    double epoll_time = (now() - start) * 1e6 / RUNS;
-    printf("%d\t%.3f\t%.3f\t%.3f\n", n, poll_time, select_time, epoll_time);
+    printf("%d", n);
+    for (int j = 0; j < 3; j++) {
+        qsort(times[j], 5, sizeof(double), compare);
+        printf("\t%.3f", times[j][2]);
+    }
+    puts("");
     result = 0;
 done:
     for (int i = 0; i < opened; i++) close(p[i].fd);
