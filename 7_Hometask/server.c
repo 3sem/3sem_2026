@@ -6,8 +6,10 @@
 #include <sys/select.h>
 #include <sys/types.h>
 #include <sys/stat.h>
+#include <string.h>
 
 #include "server.h"
+#include "io.h"
 
 errorCode_t initServer(Server *server, const char *registrationPath) {
     assert(server);
@@ -15,7 +17,7 @@ errorCode_t initServer(Server *server, const char *registrationPath) {
 
     server->registrationFd = INIT_FD;
     server->clientCount = 0;
-    for (size_t i = 0; i < MAX_CLIENTS; i ++) {
+    for (size_t i = 0; i < MAX_CLIENTS_COUNT; i ++) {
         server->clients[i].rxFd = INIT_FD;
         server->clients[i].txFd = INIT_FD;
     }
@@ -118,4 +120,57 @@ int runServer(const char *registrationPath) {
     result = waitRegistration(&server);
     errorCode_t cleanupResult = cleanServer(&server, registrationPath);
     return result == errSUCCESS ? cleanupResult : result;
+}
+
+errorCode_t registerClient(Server *server, char *command) {
+    assert(server);
+    assert(command);
+
+    if (server->clientCount >= MAX_CLIENTS_COUNT) {
+        return errCLIENTS_LIMIT;
+    }
+
+    char *savePtr = NULL;
+    const char *cmdDelim = " \t\r\n";
+
+    char *commandName = strtok_r(command, cmdDelim, &savePtr);
+    char *txPath = strtok_r(NULL, cmdDelim, &savePtr);
+    char *rxPath = strtok_r(NULL, cmdDelim, &savePtr);
+    char *extra = strtok_r(NULL, cmdDelim, &savePtr);
+
+    if (!commandName || strcmp(commandName, "REGISTER") != 0 ||
+        !txPath || !rxPath || extra) {
+        return errCOMMAND;
+    }
+
+    int txFd = open(txPath, O_RDWR | O_NONBLOCK);
+    if (txFd == -1) {
+        perror("open");
+        return errOPEN;
+    }
+
+    int rxFd = open(rxPath, O_RDWR | O_NONBLOCK);
+    if (rxFd == -1) {
+        perror("open");
+        close(txFd);
+        return errOPEN;
+    }
+
+    if (txFd >= FD_SETSIZE) {
+        close(rxFd);
+        close(txFd);
+        return errSELECT;
+    }
+
+    if (writeFromBuffer(rxFd, "ACK\n", 4) != errSUCCESS) {
+        close(rxFd);
+        close(txFd);
+        return errWRITE;
+    }
+
+    server->clients[server->clientCount].txFd = txFd;
+    server->clients[server->clientCount].rxFd = rxFd;
+    server->clientCount++;
+
+    return errSUCCESS;
 }

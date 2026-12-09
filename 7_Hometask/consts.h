@@ -13,10 +13,12 @@ typedef enum errorCode_t {
     errCLOSE,
     errUNLINK,
     errSELECT,
+    errCLIENTS_LIMIT,
+    errCOMMAND,
 } errorCode_t;
 
 enum {
-    MAX_CLIENTS = 64,
+    MAX_CLIENTS_COUNT = 64,
     MAX_COMMAND_LENGTH = 256,
     TRANSFER_BUFFER_SIZE = 4096,
 };

@@ -12,7 +12,7 @@ typedef struct {
 
 typedef struct {
     int registrationFd;
-    Client clients[MAX_CLIENTS];
+    Client clients[MAX_CLIENTS_COUNT];
     size_t clientCount;
 } Server;
 
@@ -21,6 +21,8 @@ errorCode_t initServer(Server *server, const char *registrationPath);
 errorCode_t waitRegistration(const Server *server);
 
 errorCode_t cleanServer(Server *server, const char *registrationPath);
+
+errorCode_t registerClient(Server *server, char *command);
 
 int runServer(const char *registrationPath);
 
