@@ -1,16 +1,29 @@
 #ifndef REQUEST_PROTOCOL_H
 #define REQUEST_PROTOCOL_H
 
+#include <stdbool.h>
+#include <stddef.h>
+
 typedef enum {
-    REGISTER
+    COM_GET = 0,
+    COM_INVALID
 } ServerCommand;
 
-typedef struct{
+typedef struct {
+    const char *name;
+    ServerCommand command;
+    bool requiresArgument;
+} CommandDescription;
 
+extern const CommandDescription commandTable[];
+extern const size_t commandCount;
 
+enum { MAX_COMMAND_LENGTH = 4095 };
+
+typedef struct {
+    ServerCommand command;
+    const char *argument;
 } ServerRequest;
-
-
 typedef enum {
     REPLY_OK = 0,
     REPLY_UNKNOWN_COMMAND = 1,

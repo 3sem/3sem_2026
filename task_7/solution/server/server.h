@@ -7,6 +7,4 @@ struct server_t{
 
 };
 
-
-
 #endif /* SERVER_H */

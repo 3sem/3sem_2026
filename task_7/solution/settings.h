@@ -1,11 +1,11 @@
 #ifndef SETTINGS_H
 #define SETTINGS_H
 
+#define SOCKET_CONNECTION_PATH "/tmp/clientServer.sock"
 typedef enum {
     M_CLIENT,
     M_SERVER
 } Mode_t;
-
 typedef struct{
     const char *name;
     Mode_t type;

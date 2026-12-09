@@ -1,6 +1,6 @@
 #ifndef CLIENT_H
 #define CLIENT_H
 
-int runClient(void);
+int runClient();
 
 #endif /* CLIENT_H */

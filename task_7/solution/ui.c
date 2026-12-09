@@ -17,7 +17,7 @@ static const ModeDescription_t modeDescriptions[] = {
     {"server", M_SERVER, runServer}
 };
 
-const ModeDescription_t *flagsHandle(int argc, char *argv[])
+const ModeDescription_t* flagsHandle(int argc, char *argv[])
 {
     const char *modeName = NULL;
     int opt;
