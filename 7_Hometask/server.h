@@ -16,6 +16,12 @@ typedef struct {
     size_t clientCount;
 } Server;
 
+errorCode_t initServer(Server *server, const char *registrationPath);
+
+errorCode_t waitRegistration(const Server *server);
+
+errorCode_t cleanServer(Server *server, const char *registrationPath);
+
 int runServer(const char *registrationPath);
 
 #endif

@@ -12,6 +12,7 @@ typedef enum errorCode_t {
     errOPEN,
     errCLOSE,
     errUNLINK,
+    errSELECT,
 } errorCode_t;
 
 enum {
