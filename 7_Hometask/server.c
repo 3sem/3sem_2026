@@ -11,6 +11,11 @@
 #include "server.h"
 #include "io.h"
 
+typedef errorCode_t (*CommandHandler)(void *context, char *line);
+
+static errorCode_t handleCommandLines(int fd, CommandBuffer *input,
+                                     CommandHandler handler, void *context);
+
 errorCode_t initServer(Server *server, const char *registrationPath) {
     assert(server);
     assert(registrationPath);
@@ -76,7 +81,8 @@ errorCode_t serverLoop(Server *server) {
         }
 
         if (FD_ISSET(server->registrationFd, &readySet)) {
-            errorCode_t result = handleRegistrationCommand(server, &input);
+            errorCode_t result = handleCommandLines(server->registrationFd, &input,
+                                                     registerClient, server);
             if (result != errSUCCESS) {
                 return result;
             }
@@ -88,7 +94,8 @@ errorCode_t serverLoop(Server *server) {
                 continue;
             }
 
-            errorCode_t result = handleGetCommand(&server->clients[i]);
+            errorCode_t result = handleCommandLines(fd, &server->clients[i].input,
+                                                     handleClientCommand, &server->clients[i]);
             if (result != errSUCCESS) {
                 return result;
             }
@@ -148,7 +155,8 @@ int runServer(const char *registrationPath) {
     return result == errSUCCESS ? cleanupResult : result;
 }
 
-errorCode_t registerClient(Server *server, char *command) {
+errorCode_t registerClient(void *context, char *command) {
+    Server *server = context;
     assert(server);
     assert(command);
 
@@ -201,17 +209,19 @@ errorCode_t registerClient(Server *server, char *command) {
     return errSUCCESS;
 }
 
-errorCode_t handleRegistrationCommand(Server *server, CommandBuffer *input) {
-    assert(server);
+errorCode_t handleCommandLines(int fd, CommandBuffer *input,
+                                     CommandHandler handler, void *context) {
     assert(input);
+    assert(handler);
+    assert(context);
 
     char buffer[MAX_COMMAND_LENGTH];
-    ssize_t readBytes = read(server->registrationFd, buffer, sizeof(buffer));
+    ssize_t readBytes = read(fd, buffer, sizeof(buffer));
     if (readBytes == -1) {
         if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK) {
             return errSUCCESS;
         }
-        perror("read");
+        perror("read command");
         return errREAD;
     }
     if (readBytes == 0) {
@@ -221,14 +231,14 @@ errorCode_t handleRegistrationCommand(Server *server, CommandBuffer *input) {
     for (ssize_t i = 0; i < readBytes; ++i) {
         if (buffer[i] == '\n') {
             input->line[input->length] = '\0';
-            errorCode_t result = registerClient(server, input->line);
+            errorCode_t result = handler(context, input->line);
             if (result != errSUCCESS) {
-                fprintf(stderr, "Registration failed: %d\n", result);
+                fprintf(stderr, "Command failed: %d\n", result);
             }
             input->length = 0;
         } else {
             if (input->length == sizeof(input->line) - 1) {
-                fprintf(stderr, "Registration command is too long\n");
+                fprintf(stderr, "Command is too long\n");
                 return errCOMMAND;
             }
             input->line[input->length++] = buffer[i];
@@ -237,7 +247,8 @@ errorCode_t handleRegistrationCommand(Server *server, CommandBuffer *input) {
     return errSUCCESS;
 }
 
-errorCode_t handleClientCommand(Client *client, char *line) {
+errorCode_t handleClientCommand(void *context, char *line) {
+    Client *client = context;
     assert(client);
     assert(line);
 
@@ -255,38 +266,3 @@ errorCode_t handleClientCommand(Client *client, char *line) {
     return errSUCCESS;
 }
 
-errorCode_t handleGetCommand(Client *client) {
-    assert(client);
-
-    char buffer[MAX_COMMAND_LENGTH];
-    ssize_t readBytes = read(client->txFd, buffer, sizeof(buffer));
-    if (readBytes == -1) {
-        if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK) {
-            return errSUCCESS;
-        }
-        perror("read client TX");
-        return errREAD;
-    }
-    if (readBytes == 0) {
-        return errEOF;
-    }
-
-    CommandBuffer *input = &client->input;
-    for (ssize_t i = 0; i < readBytes; ++i) {
-        if (buffer[i] == '\n') {
-            input->line[input->length] = '\0';
-            errorCode_t result = handleClientCommand(client, input->line);
-            if (result != errSUCCESS) {
-                fprintf(stderr, "Client command failed: %d\n", result);
-            }
-            input->length = 0;
-        } else {
-            if (input->length == sizeof(input->line) - 1) {
-                fprintf(stderr, "Client command is too long\n");
-                return errCOMMAND;
-            }
-            input->line[input->length++] = buffer[i];
-        }
-    }
-    return errSUCCESS;
-}

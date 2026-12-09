@@ -22,19 +22,20 @@ typedef struct {
     size_t clientCount;
 } Server;
 
+typedef errorCode_t (*CommandHandler)(void *context, char *line);
+
+errorCode_t handleCommandLines(int fd, CommandBuffer *input,
+                                       CommandHandler handler, void *context);
+
 errorCode_t initServer(Server *server, const char *registrationPath);
 
 errorCode_t serverLoop(Server *server);
 
-errorCode_t handleRegistrationCommand(Server *server, CommandBuffer *input);
-
-errorCode_t handleGetCommand(Client *client);
-
-errorCode_t handleClientCommand(Client *client, char *line);
+errorCode_t handleClientCommand(void *context, char *line);
 
 errorCode_t cleanServer(Server *server, const char *registrationPath);
 
-errorCode_t registerClient(Server *server, char *command);
+errorCode_t registerClient(void *context, char *command);
 
 int runServer(const char *registrationPath);
 
