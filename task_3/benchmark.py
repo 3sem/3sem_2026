@@ -1,73 +1,93 @@
-import os
-import subprocess
+import ctypes
 import hashlib
+import os
+import random
+import subprocess
+import tempfile
+from collections import defaultdict
+from pathlib import Path
+from statistics import median
+
+import matplotlib
+
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-import numpy as np
 
-def md5(fname):
-    hash_md5 = hashlib.md5()
-    with open(fname, "rb") as f:
-        for chunk in iter(lambda: f.read(4096), b""):
-            hash_md5.update(chunk)
-    return hash_md5.hexdigest()
 
-FILE_IN = "test_in.dat"
-FILE_OUT = "test_out.dat"
-FILE_SIZE_MB = 100
+SIZES = {8192: "8 КиБ", 65536: "64 КиБ", 1048576: "1 МиБ"}
+MODES = {"fifo": "FIFO", "mq": "SysV MQ", "shm": "SysV SHM"}
 
-print(f"Generating {FILE_SIZE_MB}MB test file...")
-with open(FILE_IN, "wb") as f:
-    f.write(os.urandom(FILE_SIZE_MB * 1024 * 1024))
 
-original_md5 = md5(FILE_IN)
+def fileDigest(path):
+    digest = hashlib.md5()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.digest()
 
-# Буферы: a) 8 KB (max MQ size by default), б) 64 KB (FIFO buffer), в) 1 MB (Large)
-buffer_sizes = {
-    "Small (8 KB)": 8192,
-    "Medium (64 KB)": 65536,
-    "Large (1 MB)": 1048576
-}
-modes = ["fifo", "mq", "shm"]
-results = {mode: [] for mode in modes}
 
-print("Setting kernel msgmax for SysV MQ...")
-os.system("sudo sysctl -w kernel.msgmax=2097152")
-os.system("sudo sysctl -w kernel.msgmnb=2097152")
+def drawPlot(samples, out):
+    fig, axes = plt.subplots(
+        1, 3, sharey=True, figsize=(9.4, 4.2), layout="constrained"
+    )
+    colors = ["#256486", "#b46525", "#32765c"]
 
-for size_name, size_val in buffer_sizes.items():
-    print(f"\nTesting Buffer: {size_name}")
-    for mode in modes:
-        if os.path.exists(FILE_OUT):
-            os.remove(FILE_OUT)
-            
-        res = subprocess.run(['build/ipc_bench', mode, FILE_IN, FILE_OUT, str(size_val)], capture_output=True, text=True)
-        
-        if res.returncode == 0:
-            time_elapsed = float(res.stdout.strip())
-            new_md5 = md5(FILE_OUT)
-            integrity = "OK" if original_md5 == new_md5 else "FAIL"
-            print(f"  {mode.upper():4} -> {time_elapsed:.4f} sec [{integrity}]")
-            results[mode].append(time_elapsed)
-        else:
-            print(f"  {mode.upper():4} -> FAILED")
-            results[mode].append(0)
+    for ax, (size, label) in zip(axes, SIZES.items()):
+        values = [1000 * median(samples[size, mode]) for mode in MODES]
+        bars = ax.bar(MODES.values(), values, color=colors, width=0.65)
+        labels = [f"{value:.1f}".replace(".", ",") for value in values]
+        ax.bar_label(bars, labels=labels, padding=4)
+        ax.set_title(label)
+        ax.set_axisbelow(True)
+        ax.grid(axis="y", alpha=0.22)
+        ax.spines[["top", "right"]].set_visible(False)
 
-# Построение гистограмм
-x = np.arange(len(buffer_sizes))
-width = 0.25
+    axes[0].set_ylabel("Время передачи, мс")
+    axes[0].set_ylim(0, axes[0].get_ylim()[1] * 1.12)
+    fig.suptitle("Передача файла 100 МиБ · медиана пяти запусков")
+    fig.savefig(out, dpi=160)
+    plt.close(fig)
 
-fig, ax = plt.subplots(figsize=(10, 6))
-rects1 = ax.bar(x - width, results["fifo"], width, label='FIFO')
-rects2 = ax.bar(x, results["mq"], width, label='SysV MQ')
-rects3 = ax.bar(x + width, results["shm"], width, label='SysV SHM')
 
-ax.set_ylabel('Время передачи (секунды)')
-ax.set_title('Сравнение скорости IPC при различных размерах буфера')
-ax.set_xticks(x)
-ax.set_xticklabels(buffer_sizes.keys())
-ax.legend()
-ax.grid(axis='y', linestyle='--', alpha=0.7)
+def main():
+    directory = Path(__file__).resolve().parent
+    binary = Path("ipc_bench").resolve()
+    if not binary.is_file():
+        binary = directory / "build" / "ipc_bench"
 
-plt.tight_layout()
-plt.savefig('ipc_benchmark.png')
-print("\nPlot saved to ipc_benchmark.png")
+    required = max(SIZES) + ctypes.sizeof(ctypes.c_size_t)
+    for name in ("msgmax", "msgmnb"):
+        limit = int(Path("/proc/sys/kernel", name).read_text())
+        if limit < required:
+            raise SystemExit(f"Для SysV MQ требуется kernel.{name} >= {required} байт")
+
+    samples = defaultdict(list)
+    configs = [(size, mode) for size in SIZES for mode in MODES]
+    rng = random.Random(44)
+
+    with tempfile.TemporaryDirectory() as work_dir:
+        source = Path(work_dir) / "input"
+        target = Path(work_dir) / "output"
+        with source.open("wb") as stream:
+            for _ in range(100):
+                stream.write(os.urandom(1024 * 1024))
+        expected = fileDigest(source)
+
+        for _ in range(5):
+            for size, mode in rng.sample(configs, len(configs)):
+                target.unlink(missing_ok=True)
+                result = subprocess.run(
+                    [binary, mode, source, target, str(size)],
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                )
+                if fileDigest(target) != expected:
+                    raise RuntimeError(f"Ошибка MD5: {mode}, блок {size} байт")
+                samples[size, mode].append(float(result.stdout))
+
+    drawPlot(samples, directory / "ipc_benchmark.png")
+
+
+if __name__ == "__main__":
+    main()
