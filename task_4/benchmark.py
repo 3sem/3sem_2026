@@ -13,6 +13,8 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
+DEFAULT_BIN = Path(__file__).resolve().parent / "build" / "threads"
+
 
 def pointCount(value):
     try:
@@ -33,7 +35,9 @@ def threadCounts(limit):
 def measure(args, csv_path):
     counts = threadCounts(args.max_threads)
     rng = random.Random(42)
-    program = str(Path(args.bin).resolve())
+    program = Path(args.bin).resolve()
+    if not program.is_file():
+        raise FileNotFoundError(f"Исполняемый файл не найден: {program}")
 
     with csv_path.open("w", newline="") as stream:
         writer = csv.writer(stream)
@@ -44,7 +48,7 @@ def measure(args, csv_path):
             for repeat in range(1, args.repeats + 1):
                 for n in rng.sample(counts, len(counts)):
                     result = subprocess.run(
-                        [program, str(n), str(dots)],
+                        [str(program), str(n), str(dots)],
                         capture_output=True,
                         text=True,
                         check=True,
@@ -68,7 +72,7 @@ def drawPlot(csv_path, out):
         for dots, n, *times in reader:
             series[int(dots)][int(n)] = list(map(float, times))
 
-    fig, (zoom, full) = plt.subplots(1, 2, figsize=(11, 4.7), layout="constrained")
+    fig, (zoom, full) = plt.subplots(1, 2, figsize=(12, 5), layout="constrained")
 
     for dots, runs in series.items():
         counts = sorted(runs)
@@ -90,9 +94,12 @@ def drawPlot(csv_path, out):
             ax.fill_between(ns, low, high, alpha=0.2)
             ax.plot(ns, centers, "o-", ms=4, label=label)
 
-    zoom.set(title="Ускорение при малом числе потоков", ylabel="Ускорение T₁ / Tₙ, раз")
     limit = min(20, max(max(runs) for runs in series.values()))
-    zoom.set_xticks([1] + list(range(2, limit + 1, 2)))
+    ideal = list(range(1, limit + 1))
+    zoom.plot(ideal, ideal, "--", color="gray", alpha=0.7, label="Идеальное ускорение (y = x)")
+    zoom.set(title="Ускорение при малом числе потоков", ylabel="Ускорение T₁ / Tₙ, раз")
+    zoom.set_xticks(ideal)
+    zoom.legend()
 
     full.set(title="Время во всём диапазоне", ylabel="Время расчёта, с", xscale="log")
     ticks = sorted({
@@ -113,9 +120,9 @@ def drawPlot(csv_path, out):
 
 def main():
     parser = argparse.ArgumentParser(description="Масштабирование расчёта Монте-Карло")
-    parser.add_argument("--bin", default="./threads")
-    parser.add_argument("--dots", type=pointCount, nargs="+", default=[100_000_000])
-    parser.add_argument("--repeats", type=int, default=7)
+    parser.add_argument("--bin", type=Path, default=DEFAULT_BIN)
+    parser.add_argument("--dots", type=pointCount, nargs="+", default=[1_000_000_000])
+    parser.add_argument("--repeats", type=int, default=5)
     parser.add_argument("--max-threads", type=int, default=400)
     parser.add_argument("--out", type=Path, default=Path("threads_plot.png"))
     parser.add_argument("--from-csv", type=Path, help="построить график по готовым замерам")
