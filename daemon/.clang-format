@@ -1,0 +1,27 @@
+Language: C
+
+BasedOnStyle: LLVM
+IndentWidth: 4
+ColumnLimit: 130
+BreakBeforeBraces: Attach
+DerivePointerAlignment: false
+PointerAlignment: Left
+IncludeBlocks: Preserve
+ReflowComments: false
+AllowShortEnumsOnASingleLine: false
+
+PackParameters:
+  BinPack: AlwaysOnePerLine
+AlignAfterOpenBracket: true
+BreakAfterOpenBracketFunction: false
+BreakBeforeCloseBracketFunction: false
+
+MaxEmptyLinesToKeep: 2
+KeepEmptyLines:
+  AtStartOfBlock: true
+
+AllowShortFunctionsOnASingleLine: Empty
+AllowShortIfStatementsOnASingleLine: Never
+RemoveBracesLLVM: true
+AllowShortLoopsOnASingleLine: false
+SortIncludes: Never
