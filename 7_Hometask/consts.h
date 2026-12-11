@@ -18,6 +18,8 @@ typedef enum errorCode_t {
     errSNPRINTF,
     errTHREAD,
     errSIGNAL,
+    errQUEUE_FULL,
+    errQUEUE_EMPTY,
 } errorCode_t;
 
 enum {
@@ -25,6 +27,8 @@ enum {
     MAX_COMMAND_LENGTH = 256,
     FIFO_PATH_LENGTH = 64,
     TRANSFER_BUFFER_SIZE = 4096,
+    POOL_QUEUE_SIZE = 64,
+    POOL_THREAD_COUNT = 4,
 };
 
 static const mode_t PRIVATE_FIFO_MODE = 0600;
