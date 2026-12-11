@@ -1,11 +1,13 @@
 #define _GNU_SOURCE
 
 #include "monitor/daemonize.h"
+#include "files/file_tree.h"
 #include "monitor/monitor.h"
 
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <inttypes.h>
 #include <limits.h>
 #include <signal.h>
 #include <stdio.h>
@@ -224,4 +226,48 @@ bool start_monitor_daemon(long pid,
     close(startup[0]);
     free(directory);
     return success;
+}
+
+char* publish_daemon_pid(const char* directory) {
+    char* path = join_path(directory, "daemon.pid");
+    if (path == NULL)
+        return NULL;
+
+    FILE* stream = fopen(path, "wxe");
+    if (stream == NULL) {
+        perror(path);
+        free(path);
+        return NULL;
+    }
+
+    bool success = fprintf(stream, "%jd\n", (intmax_t)getpid()) >= 0;
+    if (!success)
+        perror(path);
+    if (fclose(stream) == EOF) {
+        perror(path);
+        success = false;
+    }
+    if (!success) {
+        remove_file_tree(AT_FDCWD, path);
+        free(path);
+        return NULL;
+    }
+    return path;
+}
+
+bool notify_monitor_ready(int* startup_fd) {
+    if (*startup_fd == -1)
+        return true;
+
+    const char ready = '1';
+    ssize_t count;
+    do {
+        count = write(*startup_fd, &ready, 1);
+    } while (count == -1 && errno == EINTR);
+    if (count != 1)
+        perror("Could not send daemon startup status");
+
+    close(*startup_fd);
+    *startup_fd = -1;
+    return count == 1;
 }

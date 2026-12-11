@@ -11,10 +11,14 @@ add_executable(daemon
     src/main.c
     src/files/file_scan.c
     src/files/file_processing.c
+    src/files/file_tree.c
+    src/snapshot/snapshot_capture.c
     src/snapshot/snapshot_diff.c
     src/snapshot/snapshot_restore.c
     src/monitor/monitor_timer.c
     src/monitor/monitor.c
+    src/monitor/monitor_history.c
+    src/monitor/monitor_report.c
     src/monitor/monitor_control.c
     src/monitor/daemonize.c
 )
