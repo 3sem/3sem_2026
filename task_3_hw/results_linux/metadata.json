@@ -1,0 +1,30 @@
+{
+  "timestamp_utc": "2026-12-10T20:38:13.462804+00:00",
+  "system": "Linux",
+  "release": "6.8.0-155-generic",
+  "machine": "x86_64",
+  "macos_version": "",
+  "cpu_count": 4,
+  "python": "3.12.3",
+  "compiler": "cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+  "limits": {
+    "message_limit": 8192,
+    "queue_capacity": 16384,
+    "fifo_capacity": 65536
+  },
+  "buffer_sizes": [
+    8192,
+    65536,
+    1048576
+  ],
+  "file_bytes": 268435579,
+  "input_md5": "009c7060fd30dc4ecf9a3b0bc442f461",
+  "checksum_tool": "md5sum",
+  "input_kind": "os.urandom, non-sparse",
+  "repeats": 5,
+  "warmups_per_combination": 1,
+  "shuffle_seed": 20261021,
+  "timing": "CLOCK_MONOTONIC: before fork through receiver close and waitpid; no fsync",
+  "cache_policy": "warm input; MD5 and generation outside timing; no cache flush",
+  "storage": "temporary directory on the host filesystem"
+}
