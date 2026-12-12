@@ -66,6 +66,33 @@ errorCode_t cleanThreadPool(ThreadPool *pool) {
     return result;
 }
 
+errorCode_t addPoolTask(ThreadPool *pool, const FileTask *task) {
+    assert(pool);
+    assert(task);
+
+    int error = pthread_mutex_lock(&pool->mutex);
+    if (error != 0) {
+        fprintf(stderr, "pthread_mutex_lock: %s\n", strerror(error));
+        return errTHREAD;
+    }
+
+    errorCode_t result = pool->stopPool ? errPOOL_STOPPED : taskQueuePush(&pool->queue, task);
+    if (result == errSUCCESS) {
+        error = pthread_cond_signal(&pool->hasTasks);
+        if (error != 0) {
+            fprintf(stderr, "pthread_cond_signal: %s\n", strerror(error));
+            result = errTHREAD;
+        }
+    }
+
+    error = pthread_mutex_unlock(&pool->mutex);
+    if (error != 0) {
+        fprintf(stderr, "pthread_mutex_unlock: %s\n", strerror(error));
+        result = errTHREAD;
+    }
+    return result;
+}
+
 errorCode_t taskQueuePush(TasksQueue *queue, const FileTask *task) {
     assert(queue);
     assert(task);

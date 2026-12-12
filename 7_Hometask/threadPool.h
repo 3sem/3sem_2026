@@ -40,4 +40,6 @@ errorCode_t initThreadPool(ThreadPool *pool);
 
 errorCode_t cleanThreadPool(ThreadPool *pool);
 
+errorCode_t addPoolTask(ThreadPool *pool, const FileTask *task);
+
 #endif

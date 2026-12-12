@@ -20,6 +20,7 @@ typedef enum errorCode_t {
     errSIGNAL,
     errQUEUE_FULL,
     errQUEUE_EMPTY,
+    errPOOL_STOPPED,
 } errorCode_t;
 
 enum {

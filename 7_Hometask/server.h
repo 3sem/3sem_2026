@@ -8,6 +8,7 @@
 #include <sys/select.h>
 
 #include "consts.h"
+#include "threadPool.h"
 
 typedef struct {
     char line[MAX_COMMAND_LENGTH];
@@ -28,6 +29,7 @@ typedef struct {
     int signalFd;
     Client clients[MAX_CLIENTS_COUNT];
     size_t clientCount;
+    ThreadPool pool;
 } Server;
 
 typedef errorCode_t (*CommandHandler)(void *context, char *line);

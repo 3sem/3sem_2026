@@ -39,8 +39,16 @@ errorCode_t initServer(Server *server, const char *registrationPath) {
         return errOPEN;
     }
 
-    printf("Server FIFO opened: %s\n", registrationPath);
+    errorCode_t result = initServerSignals(server);
+    if (result == errSUCCESS) {
+        result = initThreadPool(&server->pool);
+    }
+    if (result != errSUCCESS) {
+        cleanServer(server, registrationPath);
+        return result;
+    }
 
+    printf("Server FIFO opened: %s\n", registrationPath);
     return errSUCCESS;
 }
 
@@ -146,6 +154,9 @@ errorCode_t cleanServer(Server *server, const char *registrationPath) {
     assert(registrationPath);
 
     errorCode_t result = errSUCCESS;
+    if (server->pool.workerCount > 0) {
+        result = cleanThreadPool(&server->pool);
+    }
 
     for (size_t i = 0; i < server->clientCount; ++i) {
         Client *client = &server->clients[i];
@@ -210,10 +221,7 @@ int runServer(const char *registrationPath) {
         return result;
     }
 
-    result = initServerSignals(&server);
-    if (result == errSUCCESS) {
-        result = serverLoop(&server);
-    }
+    result = serverLoop(&server);
     errorCode_t cleanupResult = cleanServer(&server, registrationPath);
     return result == errSUCCESS ? cleanupResult : result;
 }
