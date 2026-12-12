@@ -24,6 +24,9 @@ typedef struct {
     ServerCommand command;
     const char *argument;
 } ServerRequest;
+
+ServerRequest parseRequest(char *line);
+
 typedef enum {
     REPLY_OK = 0,
     REPLY_UNKNOWN_COMMAND = 1,

@@ -89,7 +89,11 @@ static void readClient(ServerTransmit_t *transmit, Connection_t *connection)
     for (ssize_t i = 0; i < count; ++i) {
         if (data[i] == '\n') {
             connection->buffer[connection->used] = '\0';
-            printf("Client %d: %s\n", connection->fd, connection->buffer);
+            ServerRequest request = parseRequest(connection->buffer);
+            if (request.command == COM_INVALID)
+                fprintf(stderr, "Client %d: invalid request\n", connection->fd);
+            else
+                printf("Client %d: %s\n", connection->fd, connection->buffer);
             fflush(stdout);
             connection->used = 0;
         } else if (data[i] == '\0' || connection->used == MAX_COMMAND_LENGTH) {
