@@ -19,9 +19,6 @@ typedef struct {
     int txFd;
     int rxFd;
     CommandBuffer input;
-    pthread_t thread;
-    bool threadCreated;
-    char filename[MAX_COMMAND_LENGTH];
 } Client;
 
 typedef struct {
@@ -32,10 +29,10 @@ typedef struct {
     ThreadPool pool;
 } Server;
 
-typedef errorCode_t (*CommandHandler)(void *context, char *line);
+typedef errorCode_t (*CommandHandler)(Server *server, Client *client, char *line);
 
 errorCode_t handleCommandLines(int fd, CommandBuffer *input,
-                                       CommandHandler handler, void *context);
+                                       CommandHandler handler, Server *server, Client *client);
 
 errorCode_t initServer(Server *server, const char *registrationPath);
 
@@ -47,16 +44,14 @@ errorCode_t serverLoop(Server *server);
 
 int prepareReadSet(const Server *server, fd_set *readSet);
 
-errorCode_t handleGETCommand(void *context, char *line);
+errorCode_t handleGETCommand(Server *server, Client *client, char *line);
 
 errorCode_t cleanServer(Server *server, const char *registrationPath);
 
-errorCode_t registerClient(void *context, char *command);
+errorCode_t registerClient(Server *server, Client *client, char *command);
 
 int runServer(const char *registrationPath);
 
 errorCode_t sendFile(int rxFd, const char *filename);
-
-void *sendFileThread(void *argument);
 
 #endif

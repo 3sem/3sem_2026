@@ -126,7 +126,7 @@ errorCode_t serverLoop(Server *server) {
 
         if (FD_ISSET(server->registrationFd, &readySet)) {
             errorCode_t result = handleCommandLines(server->registrationFd, &input,
-                                                     registerClient, server);
+                                                     registerClient, server, NULL);
             if (result != errSUCCESS) {
                 return result;
             }
@@ -139,7 +139,7 @@ errorCode_t serverLoop(Server *server) {
             }
 
             errorCode_t result = handleCommandLines(fd, &server->clients[i].input,
-                                                     handleGETCommand, &server->clients[i]);
+                                                    handleGETCommand, server, &server->clients[i]);
             if (result != errSUCCESS) {
                 return result;
             }
@@ -159,15 +159,6 @@ errorCode_t cleanServer(Server *server, const char *registrationPath) {
     }
 
     for (size_t i = 0; i < server->clientCount; ++i) {
-        Client *client = &server->clients[i];
-        if (client->threadCreated) {
-            int threadError = pthread_join(client->thread, NULL);
-            if (threadError != 0) {
-                fprintf(stderr, "pthread_join: %s\n", strerror(threadError));
-                result = errTHREAD;
-            }
-            client->threadCreated = false;
-        }
         if (close(server->clients[i].txFd) == -1) {
             perror("close TX");
             result = errCLOSE;
@@ -226,8 +217,7 @@ int runServer(const char *registrationPath) {
     return result == errSUCCESS ? cleanupResult : result;
 }
 
-errorCode_t registerClient(void *context, char *command) {
-    Server *server = context;
+errorCode_t registerClient(Server *server, Client *client, char *command) {
     assert(server);
     assert(command);
 
@@ -273,20 +263,20 @@ errorCode_t registerClient(void *context, char *command) {
     }
 
     printf("Server registered client num %ld\n", server->clientCount);
-    server->clients[server->clientCount].txFd = txFd;
-    server->clients[server->clientCount].rxFd = rxFd;
-    server->clients[server->clientCount].input = (CommandBuffer){0};
-    server->clients[server->clientCount].threadCreated = false;
+    client = &server->clients[server->clientCount];
+    client->txFd = txFd;
+    client->rxFd = rxFd;
+    client->input = (CommandBuffer){0};
     server->clientCount++;
 
     return errSUCCESS;
 }
 
 errorCode_t handleCommandLines(int fd, CommandBuffer *input,
-                                     CommandHandler handler, void *context) {
+                               CommandHandler handler, Server *server, Client *client) {
     assert(input);
     assert(handler);
-    assert(context);
+    assert(server);
 
     char buffer[MAX_COMMAND_LENGTH];
     ssize_t readBytes = read(fd, buffer, sizeof(buffer));
@@ -304,7 +294,7 @@ errorCode_t handleCommandLines(int fd, CommandBuffer *input,
     for (ssize_t i = 0; i < readBytes; ++i) {
         if (buffer[i] == '\n') {
             input->line[input->length] = '\0';
-            errorCode_t result = handler(context, input->line);
+            errorCode_t result = handler(server, client, input->line);
             if (result != errSUCCESS) {
                 fprintf(stderr, "Command failed: %d\n", result);
             }
@@ -320,8 +310,8 @@ errorCode_t handleCommandLines(int fd, CommandBuffer *input,
     return errSUCCESS;
 }
 
-errorCode_t handleGETCommand(void *context, char *line) {
-    Client *client = context;
+errorCode_t handleGETCommand(Server *server, Client *client, char *line) {
+    assert(server);
     assert(client);
     assert(line);
 
@@ -335,25 +325,9 @@ errorCode_t handleGETCommand(void *context, char *line) {
         return errCOMMAND;
     }
 
-    if (client->threadCreated) {
-        int error = pthread_join(client->thread, NULL);
-        if (error != 0) {
-            fprintf(stderr, "pthread_join: %s\n", strerror(error));
-            return errTHREAD;
-        }
-        client->threadCreated = false;
-    }
-
-    strcpy(client->filename, filename);
-    int error = pthread_create(&client->thread, NULL, sendFileThread, client);
-    if (error != 0) {
-        fprintf(stderr, "pthread_create: %s\n", strerror(error));
-        int64_t failedSize = -1;
-        writeFromBuffer(client->rxFd, &failedSize, sizeof(failedSize));
-        return errTHREAD;
-    }
-    client->threadCreated = true;
-    return errSUCCESS;
+    FileTask task = { .rxFd = client->rxFd };
+    strcpy(task.filename, filename);
+    return addPoolTask(&server->pool, &task);
 }
 
 errorCode_t sendFile(int rxFd, const char *filename) {
@@ -380,15 +354,3 @@ errorCode_t sendFile(int rxFd, const char *filename) {
     return result;
 }
 
-void *sendFileThread(void *argument) {
-    Client *client = argument;
-    assert(client);
-
-    printf("Start sending\n");
-    errorCode_t result = sendFile(client->rxFd, client->filename);
-    if (result != errSUCCESS) {
-        fprintf(stderr, "File transfer failed: %d\n", result);
-    }
-    printf("End sending\n");
-    return NULL;
-}
