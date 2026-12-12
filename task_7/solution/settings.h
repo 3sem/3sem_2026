@@ -2,6 +2,8 @@
 #define SETTINGS_H
 
 #define SOCKET_CONNECTION_PATH "/tmp/clientServer.sock"
+#define MAX_CLIENTS 64
+
 typedef enum {
     M_CLIENT,
     M_SERVER
