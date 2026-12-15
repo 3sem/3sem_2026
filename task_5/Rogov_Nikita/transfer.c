@@ -3,6 +3,7 @@
  * Сборка: gcc -std=c11 -Wall -Wextra transfer.c -o transfer
  *
  * Терминал 1: ./transfer recv copy.bin
+ * Запустите отправителя в течение 10 секунд после запуска приёмника.
  * Терминал 2:
  *   printf 'Проверка\n' > original.bin
  *   ./transfer send 12345 original.bin
@@ -35,19 +36,39 @@ static int send_value(pid_t pid, int value)
 
 static int wait_value(pid_t pid, siginfo_t *message)
 {
-    int result;
-    do {
-        if (pid == 0) {
-            result = sigwaitinfo(&signals, message);
-        } else {
-            const struct timespec timeout = {.tv_sec = 10};
-            result = sigtimedwait(&signals, message, &timeout);
-        }
-        if (result < 0 && errno != EINTR)
+    struct timespec deadline;
+    if (clock_gettime(CLOCK_MONOTONIC, &deadline) < 0)
+        return -1;
+    deadline.tv_sec += 10;
+
+    /* Пересчитываем остаток, чтобы посторонний сигнал не продлевал ожидание. */
+    for (;;) {
+        struct timespec now;
+        if (clock_gettime(CLOCK_MONOTONIC, &now) < 0)
             return -1;
-    } while (result < 0 || message->si_code != SI_QUEUE ||
-             (pid != 0 && message->si_pid != pid));
-    return 0;
+        struct timespec timeout = {
+            .tv_sec = deadline.tv_sec - now.tv_sec,
+            .tv_nsec = deadline.tv_nsec - now.tv_nsec
+        };
+        if (timeout.tv_nsec < 0) {
+            --timeout.tv_sec;
+            timeout.tv_nsec += 1000000000L;
+        }
+        if (timeout.tv_sec < 0 || (timeout.tv_sec == 0 && timeout.tv_nsec == 0)) {
+            errno = ETIMEDOUT;
+            return -1;
+        }
+
+        if (sigtimedwait(&signals, message, &timeout) < 0) {
+            if (errno == EINTR)
+                continue;
+            if (errno == EAGAIN)
+                errno = ETIMEDOUT;
+            return -1;
+        }
+        if (message->si_code == SI_QUEUE && (pid == 0 || message->si_pid == pid))
+            return 0;
+    }
 }
 
 static int send_file(pid_t pid, const char *path)
