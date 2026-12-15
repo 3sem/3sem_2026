@@ -1,0 +1,33 @@
+cmake_minimum_required(VERSION 3.16)
+project(task_7 LANGUAGES C)
+
+find_package(Threads REQUIRED)
+
+add_executable(task_7
+    main.c
+    ui.c
+    requestProtocol.c
+
+    client/client.c
+    client/frontend/clientInput.c
+    client/backend/clientTransmit.c
+    client/backend/clientHandler.c
+
+    server/server.c
+    server/frontend/serverTransmit.c
+    server/backend/serverHandler.c
+
+    ../../common/helpers.c
+    ../../common/fileBuffer.c
+    ../../common/ipc/unixSocket.c
+)
+
+set_target_properties(task_7 PROPERTIES
+    C_STANDARD 11
+    C_STANDARD_REQUIRED ON
+    C_EXTENSIONS OFF
+)
+
+target_include_directories(task_7 PRIVATE . ../..)
+target_compile_options(task_7 PRIVATE -Wall -Wextra -Wpedantic)
+target_link_libraries(task_7 PRIVATE Threads::Threads)
