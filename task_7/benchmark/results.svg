@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="524" viewBox="0 0 880 524">
+<rect width="880" height="524" fill="#ffffff"/>
+<g font-family="Segoe UI,DejaVu Sans,sans-serif" fill="#1d3043">
+<text x="32" y="34" font-size="23" font-weight="bold">Время 100 000 операций, с</text>
+<text x="32" y="61" font-size="14" fill="#50657c">Один готовый eventfd за операцию  ·  Логарифмические шкалы</text>
+<path stroke="#c8d5e0" d="M85 425H746"/>
+<text x="70" y="430" font-size="14" text-anchor="end">0,1</text>
+<path stroke="#eaf0f4" d="M85 392.78979046395403H746"/>
+<text x="70" y="397.78979046395403" font-size="14" text-anchor="end">0,2</text>
+<path stroke="#eaf0f4" d="M85 350.21020953604597H746"/>
+<text x="70" y="355.21020953604597" font-size="14" text-anchor="end">0,5</text>
+<path stroke="#c8d5e0" d="M85 318H746"/>
+<text x="70" y="323" font-size="14" text-anchor="end">1</text>
+<path stroke="#eaf0f4" d="M85 285.789790463954H746"/>
+<text x="70" y="290.789790463954" font-size="14" text-anchor="end">2</text>
+<path stroke="#eaf0f4" d="M85 243.210209536046H746"/>
+<text x="70" y="248.210209536046" font-size="14" text-anchor="end">5</text>
+<path stroke="#c8d5e0" d="M85 211H746"/>
+<text x="70" y="216" font-size="14" text-anchor="end">10</text>
+<path stroke="#eaf0f4" d="M85 178.789790463954H746"/>
+<text x="70" y="183.789790463954" font-size="14" text-anchor="end">20</text>
+<path stroke="#eaf0f4" d="M85 136.21020953604602H746"/>
+<text x="70" y="141.21020953604602" font-size="14" text-anchor="end">50</text>
+<path stroke="#c8d5e0" d="M85 104H746"/>
+<text x="70" y="109" font-size="14" text-anchor="end">100</text>
+<text x="107" y="455" font-size="16" text-anchor="middle">10</text>
+<path d="M107 88V425" stroke="#d7e1eb" stroke-dasharray="3 5"/>
+<text x="310" y="455" font-size="16" text-anchor="middle">100</text>
+<path d="M310 88V425" stroke="#d7e1eb" stroke-dasharray="3 5"/>
+<text x="513" y="455" font-size="16" text-anchor="middle">1 000</text>
+<path d="M513 88V425" stroke="#d7e1eb" stroke-dasharray="3 5"/>
+<text x="716" y="455" font-size="16" text-anchor="middle">10 000</text>
+<path d="M716 88V425" stroke="#d7e1eb" stroke-dasharray="3 5"/>
+<text x="408" y="496" font-size="17" text-anchor="middle">Число наблюдаемых дескрипторов</text>
+<g fill="#006aa5">
+<polyline fill="none" stroke="#006aa5" stroke-width="3"  points="107,397.2099097167646 310,341.9558040039534 513,250.4619184614107 716,134.3881730588907"/>
+<circle cx="107" cy="397.2099097167646" r="5"/>
+<circle cx="310" cy="341.9558040039534" r="5"/>
+<circle cx="513" cy="250.4619184614107" r="5"/>
+<circle cx="716" cy="134.3881730588907" r="5"/>
+<path d="M726 134.3881730588907L746 121.38817305889069" stroke="#006aa5"/>
+<text x="755" y="126.38817305889069" font-size="17" font-weight="bold">poll</text>
+</g>
+<g fill="#d25717">
+<polyline fill="none" stroke="#d25717" stroke-width="3" stroke-dasharray="7 5" points="107,390.32931477110156 310,342.9994752489633 513,248.8518817153244 716,134.97666268161123"/>
+<path d="M107 383.32931477110156l7 7-7 7-7-7Z"/>
+<path d="M310 335.9994752489633l7 7-7 7-7-7Z"/>
+<path d="M513 241.8518817153244l7 7-7 7-7-7Z"/>
+<path d="M716 127.97666268161123l7 7-7 7-7-7Z"/>
+<path d="M726 134.97666268161123L746 147.97666268161123" stroke="#d25717"/>
+<text x="755" y="152.97666268161123" font-size="17" font-weight="bold">select</text>
+</g>
+<g fill="#008369">
+<polyline fill="none" stroke="#008369" stroke-width="3"  points="107,393.34844575675413 310,389.0942009382991 513,391.524612235363 716,382.9088623188445"/>
+<rect x="102" y="388.34844575675413" width="10" height="10"/>
+<rect x="305" y="384.0942009382991" width="10" height="10"/>
+<rect x="508" y="386.524612235363" width="10" height="10"/>
+<rect x="711" y="377.9088623188445" width="10" height="10"/>
+<path d="M726 382.9088623188445L746 382.9088623188445" stroke="#008369"/>
+<text x="755" y="387.9088623188445" font-size="17" font-weight="bold">epoll</text>
+</g>
+</g>
+</svg>
