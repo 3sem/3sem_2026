@@ -67,9 +67,10 @@ static int serverLoop(ServerTransmit_t *transmit, int stopFd)
 {
     while (1) {
         fd_set ready = transmit->readSet;
+        fd_set writable = transmit->writeSet;
         FD_SET(stopFd, &ready);
         int maxFd = transmit->maxFd > stopFd ? transmit->maxFd : stopFd;
-        if (select(maxFd + 1, &ready, NULL, NULL, NULL) == -1) {
+        if (select(maxFd + 1, &ready, &writable, NULL, NULL) == -1) {
             if (errno == EINTR)
                 continue;
             perror("select");
@@ -86,7 +87,7 @@ static int serverLoop(ServerTransmit_t *transmit, int stopFd)
             }
             return 0;
         }
-        if (processReadySockets(transmit, &ready) == -1)
+        if (processReadySockets(transmit, &ready, &writable) == -1)
             return -1;
     }
 }
