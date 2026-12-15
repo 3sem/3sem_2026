@@ -77,14 +77,38 @@ int main(int argc, char** argv)
     struct pollfd fds[2] = {{fd, POLLIN, 0}, {daemon ? -1 : 0, POLLIN, 0}};
     char lines[2][256]; size_t used[2] = {0}; int overflow[2] = {0};
     long long last = millis();
+    int result = 0;
     while (running) {
         long long remaining = last + period - millis();
         int ready = poll(fds, 2, remaining > 0 ? (int)remaining : 0);
-        if (ready < 0 && errno != EINTR) { perror("poll"); break; }
+        if (ready < 0 && errno != EINTR) { perror("poll"); result = 1; break; }
         if (ready > 0) for (int i = 0; i < 2; i++) {
-            if (!(fds[i].revents & (POLLIN | POLLHUP))) continue;
+            short events = fds[i].revents;
+            const char* channel = i == 0 ? "control.fifo" : "stdin";
+
+            /* poll reports errors even though events requests only POLLIN. */
+            if (events & (POLLERR | POLLNVAL)) {
+                fprintf(stderr, "%s: %s\n", channel,
+                        events & POLLNVAL ? "POLLNVAL" : "POLLERR");
+                if (i == 0) { result = 1; running = 0; break; }
+                fds[i].fd = -1;
+                continue;
+            }
+
+            if (!(events & (POLLIN | POLLHUP))) continue;
             char buf[256]; ssize_t len = read(fds[i].fd, buf, sizeof(buf));
-            if (len == 0 && i == 1) fds[i].fd = -1;
+            if (len < 0 && errno == EINTR) continue;
+            if (len < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)
+                && !(events & POLLHUP)) continue;
+            if (len <= 0) {
+                if (len < 0) perror(channel);
+                if (i == 0) {
+                    fprintf(stderr, "Control channel closed\n");
+                    result = 1; running = 0; break;
+                }
+                fds[i].fd = -1;
+                continue;
+            }
             for (ssize_t j = 0; j < len; j++) {
                 if (buf[j] == '\n') {
                     if (!overflow[i]) { lines[i][used[i]] = 0; command(lines[i]); }
@@ -99,5 +123,5 @@ int main(int argc, char** argv)
         }
     }
     close(fd); unlink("control.fifo"); unlink("previous");
-    return 0;
+    return result;
 }
