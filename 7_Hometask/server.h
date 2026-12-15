@@ -50,6 +50,8 @@ errorCode_t handleClientCommand(Server *server, Client *client, char *line);
 
 errorCode_t cleanServer(Server *server, const char *registrationPath);
 
+Client *getFreeClientSlot(Server *server);
+
 errorCode_t registerClient(Server *server, Client *client, char *command);
 
 int runServer(const char *registrationPath);

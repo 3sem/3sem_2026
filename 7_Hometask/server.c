@@ -270,6 +270,17 @@ int runServer(const char *registrationPath) {
     return result == errSUCCESS ? cleanupResult : result;
 }
 
+Client *getFreeClientSlot(Server *server) {
+    assert(server);
+
+    for (size_t i = 0; i < MAX_CLIENTS_COUNT; ++i) {
+        if (server->clients[i].txFd == INIT_FD) {
+            return &server->clients[i];
+        }
+    }
+    return NULL;
+}
+
 errorCode_t registerClient(Server *server, Client *client, char *command) {
     assert(server);
     assert(command);
@@ -290,11 +301,10 @@ errorCode_t registerClient(Server *server, Client *client, char *command) {
         return errCOMMAND;
     }
 
-    size_t slot = 0;
-    while (server->clients[slot].txFd != INIT_FD) {
-        ++slot;
+    client = getFreeClientSlot(server);
+    if (!client) {
+        return errCLIENTS_LIMIT;
     }
-    client = &server->clients[slot];
 
     int txFd = open(txPath, O_RDWR | O_NONBLOCK);
     if (txFd == -1) {
