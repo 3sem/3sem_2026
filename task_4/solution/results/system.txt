@@ -1,0 +1,4 @@
+cpu: AMD Ryzen 9 7940HX with Radeon Graphics
+физических ядер: 16
+логических процессоров: 32
+kernel: 6.12.117-1-MANJARO
