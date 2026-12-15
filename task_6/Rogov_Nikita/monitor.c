@@ -35,6 +35,7 @@
 
 static volatile sig_atomic_t stopped;
 static int pid, period = 1000, samples;
+static const char *previous = ".previous", *current = ".current";
 
 static void stop(int sig)
 {
@@ -67,7 +68,7 @@ static int sample(int target, int periodic)
     char path[sizeof(PROC_ROOT) + 32], name[32];
     snprintf(path, sizeof(path), "%s/%d/maps", PROC_ROOT, target);
     FILE *input = fopen(path, "r");
-    FILE *output = fopen(".current", "w");
+    FILE *output = fopen(current, "w");
     int unavailable = input == NULL;
     if (!output) {
         if (input)
@@ -105,15 +106,21 @@ static int sample(int target, int periodic)
         return -1;
 
     if (!unavailable) {
-        int status = system("diff -U0 .previous .current >> .pending");
+        char command[96];
+        snprintf(command, sizeof(command), "diff -U0 %s %s >> .pending", previous, current);
+        int status = system(command);
         if (status < 0 || !WIFEXITED(status) || WEXITSTATUS(status) > 1)
             return -1;
     }
     snprintf(name, sizeof(name), "%09d.diff", samples);
     if (rename(".pending", name) < 0)
         return -1;
-    if (!unavailable && rename(".current", ".previous") < 0)
-        return -1;
+    /* После публикации диффа меняем роли снимков только в памяти. */
+    if (!unavailable) {
+        const char *old = previous;
+        previous = current;
+        current = old;
+    }
     ++samples;
     pid = target;
     return 0;
@@ -284,7 +291,7 @@ int main(int argc, char **argv)
         perror("output directory");
         return 1;
     }
-    int baseline = open(".previous", O_WRONLY | O_CREAT | O_EXCL, 0600);
+    int baseline = open(previous, O_WRONLY | O_CREAT | O_EXCL, 0600);
     if (baseline < 0)
         return 1;
     close(baseline);
