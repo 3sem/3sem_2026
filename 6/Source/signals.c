@@ -20,7 +20,6 @@ int initialize_signals() {
     sigaddset  (&block_signals, SIGTSTP);
 
     sigemptyset(&read_signals);
-    sigaddset  (&read_signals, SIGINT );
     sigaddset  (&read_signals, SIGTERM);
 
     if (sigprocmask (SIG_BLOCK, &block_signals, NULL) < 0){
