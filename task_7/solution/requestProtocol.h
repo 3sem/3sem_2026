@@ -26,8 +26,6 @@ typedef struct {
     const char *argument;
 } ServerRequest;
 
-ServerRequest parseRequest(char *line);
-
 typedef enum {
     REPLY_OK = 0,
     REPLY_UNKNOWN_COMMAND = 1,
@@ -35,6 +33,9 @@ typedef enum {
     REPLY_FAILED = 3,
     REPLY_FILE_NOT_FOUND
 } ServerReplyCode;
+
+/* On success, request->argument borrows storage from line. */
+ServerReplyCode parseRequest(char *line, ServerRequest *request);
 
 enum { REPLY_HEADER_CAPACITY = 64 };
 

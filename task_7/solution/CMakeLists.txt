@@ -14,7 +14,10 @@ add_executable(task_7
     client/backend/clientHandler.c
 
     server/server.c
+    server/serverDispatcher.c
+    server/serverExecutor.c
     server/frontend/serverTransmit.c
+    server/frontend/serverResponse.c
     server/backend/serverHandler.c
 
     ../../common/helpers.c

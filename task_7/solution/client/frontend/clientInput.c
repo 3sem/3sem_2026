@@ -6,8 +6,8 @@
 
 ServerRequest getUserCommand(char *line, size_t capacity)
 {
-    if (!readTextLine(stdin, line, capacity))
+    ServerRequest request;
+    if (!readTextLine(stdin, line, capacity) || parseRequest(line, &request) != REPLY_OK)
         return (ServerRequest){ .command = COM_INVALID };
-
-    return parseRequest(line);
+    return request;
 }

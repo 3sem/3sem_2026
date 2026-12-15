@@ -2,14 +2,13 @@
 
 #include "server.h"
 
-#include <errno.h>
+#include "serverDispatcher.h"
+
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/signalfd.h>
 #include <unistd.h>
-
-static int serverLoop(ServerTransmit_t *transmit, int stopFd);
 
 int runServer(void)
 {
@@ -26,10 +25,6 @@ int runServer(void)
     int stopFd = signalfd(-1, &stopSignals, SFD_CLOEXEC | SFD_NONBLOCK);
     if (stopFd == -1) {
         perror("signalfd");
-        goto cleanup;
-    }
-    if (stopFd >= FD_SETSIZE) {
-        fprintf(stderr, "Signal descriptor exceeds select() limit\n");
         goto cleanup;
     }
 
@@ -61,33 +56,4 @@ int initServer(Server_t *server)
 int destroyServer(Server_t *server)
 {
     return destroyServerTransmit(&server->transmit);
-}
-
-static int serverLoop(ServerTransmit_t *transmit, int stopFd)
-{
-    while (1) {
-        fd_set ready = transmit->readSet;
-        fd_set writable = transmit->writeSet;
-        FD_SET(stopFd, &ready);
-        int maxFd = transmit->maxFd > stopFd ? transmit->maxFd : stopFd;
-        if (select(maxFd + 1, &ready, &writable, NULL, NULL) == -1) {
-            if (errno == EINTR)
-                continue;
-            perror("select");
-            return -1;
-        }
-
-        if (FD_ISSET(stopFd, &ready)) {
-            struct signalfd_siginfo info;
-            if (read(stopFd, &info, sizeof(info)) == -1) {
-                if (errno == EINTR || errno == EAGAIN)
-                    continue;
-                perror("read signalfd");
-                return -1;
-            }
-            return 0;
-        }
-        if (processReadySockets(transmit, &ready, &writable) == -1)
-            return -1;
-    }
 }

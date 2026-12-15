@@ -21,8 +21,9 @@ static const char *const errorHeaders[] = {
     [REPLY_FILE_NOT_FOUND] = "ERR FILE_NOT_FOUND"
 };
 
-ServerRequest parseRequest(char *line)
+ServerReplyCode parseRequest(char *line, ServerRequest *request)
 {
+    *request = (ServerRequest){ .command = COM_INVALID };
     char *command = skipSpaces(line);
     char *end = command;
     while (*end != '\0' && !isspace((unsigned char)*end))
@@ -35,12 +36,13 @@ ServerRequest parseRequest(char *line)
         const CommandDescription *entry = &commandTable[i];
         if (strlen(entry->name) != nameLength || strncmp(command, entry->name, nameLength) != 0)
             continue;
-        if (entry->requiresArgument == hasArgument)
-            return (ServerRequest){ .command = entry->command, .argument = argument };
-        return (ServerRequest){ .command = COM_INVALID, .argument = argument };
+        if (entry->requiresArgument != hasArgument)
+            return REPLY_INVALID_ARGUMENT;
+        *request = (ServerRequest){ .command = entry->command, .argument = argument };
+        return REPLY_OK;
     }
 
-    return (ServerRequest){ .command = COM_INVALID };
+    return REPLY_UNKNOWN_COMMAND;
 }
 
 int formatReply(char *header, size_t capacity, ServerReply reply)

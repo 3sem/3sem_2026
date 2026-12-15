@@ -27,9 +27,6 @@ static RequestHandler getRequestHandler(ServerCommand command)
 
 CommandResult_t handleRequest(ServerRequest request)
 {
-    if (request.command == COM_INVALID && request.argument)
-        return commandError(REPLY_INVALID_ARGUMENT);
-
     RequestHandler handler = getRequestHandler(request.command);
     if (!handler)
         return commandError(REPLY_UNKNOWN_COMMAND);

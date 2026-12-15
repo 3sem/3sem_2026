@@ -3,19 +3,9 @@
 
 #include "requestProtocol.h"
 #include "settings.h"
+#include "serverResponse.h"
 
 #include <stddef.h>
-#include <sys/select.h>
-#include <sys/types.h>
-
-typedef struct {
-    char header[REPLY_HEADER_CAPACITY];
-    size_t headerLength;
-    size_t headerSent;
-    int fileFd;
-    off_t offset;
-    uint64_t remaining;
-} ResponseState_t;
 
 typedef struct {
     int fd;
@@ -27,13 +17,22 @@ typedef struct {
 typedef struct {
     int listenerFd;
     Connection_t connections[MAX_CLIENTS];
-    fd_set readSet;
-    fd_set writeSet;
-    int maxFd;
 } ServerTransmit_t;
 
 int initServerTransmit(ServerTransmit_t *transmit);
 int destroyServerTransmit(ServerTransmit_t *transmit);
-int processReadySockets(ServerTransmit_t *transmit, const fd_set *readable, const fd_set *writable);
+int acceptClient(ServerTransmit_t *transmit);
+int disconnectClient(Connection_t *connection);
+int readClient(Connection_t *connection);
+ResponseStatus writeClient(Connection_t *connection);
+
+typedef enum {
+    COMMAND_INCOMPLETE,
+    COMMAND_READY,
+    COMMAND_MALFORMED
+} CommandStatus;
+
+/* Extract at most one complete line, leaving subsequent bytes in the buffer. */
+CommandStatus takeCommand(Connection_t *connection, char line[static MAX_COMMAND_LENGTH + 1]);
 
 #endif /* SERVER_TRANSMIT_H */
