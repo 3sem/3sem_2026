@@ -29,6 +29,17 @@ static void stop(int sig)
     running = 0;
 }
 
+/* A broken pipe must fail only the current reply, not the server. */
+static int write_reply(int fd, const void *data, size_t size)
+{
+    if (write_all(fd, data, size) == 0) return 0;
+    if (errno == EPIPE)
+        fprintf(stderr, "Client disconnected (EPIPE)\n");
+    else
+        perror("write");
+    return -1;
+}
+
 static void *send_file(void *arg)
 {
     Request *req = arg;
@@ -42,13 +53,13 @@ static void *send_file(void *arg)
     if (fd >= 0 && fstat(fd, &st) == 0 && S_ISREG(st.st_mode))
         size = st.st_size;
 
-    if (write_all(c->rx, &size, sizeof(size)) == 0 && size >= 0) {
+    if (write_reply(c->rx, &size, sizeof(size)) == 0 && size >= 0) {
         char buf[4096];
         while (size > 0) {
             size_t want = size < (int64_t)sizeof(buf) ? (size_t)size : sizeof(buf);
             ssize_t n = read(fd, buf, want);
             if (n < 0 && errno == EINTR) continue;
-            if (n <= 0 || write_all(c->rx, buf, (size_t)n) < 0) break;
+            if (n <= 0 || write_reply(c->rx, buf, (size_t)n) < 0) break;
             size -= n;
         }
     }
@@ -107,7 +118,7 @@ static void register_client(char *msg)
     if (out < 0) return;
     int in = slot < 0 ? -1 : open_fifo(tx);
     if (in < 0) {
-        write_all(out, "ERR", 3);
+        write_reply(out, "ERR", 3);
         close(out);
         return;
     }
@@ -119,11 +130,22 @@ static void register_client(char *msg)
     Client *c = &clients[slot];
     c->tx = in; c->rx = out; c->busy = 0;
     strcpy(c->tx_path, tx); strcpy(c->rx_path, rx);
-    write_all(out, "ACK", 3);
+    if (write_reply(out, "ACK", 3) < 0) {
+        close(in); close(out);
+        c->tx = -1;
+    }
 }
 
 int main(void)
 {
+    struct sigaction ignore = {0};
+    ignore.sa_handler = SIG_IGN;
+    sigemptyset(&ignore.sa_mask);
+    if (sigaction(SIGPIPE, &ignore, NULL) < 0) {
+        perror("sigaction SIGPIPE");
+        return 1;
+    }
+
     umask(077);
     if (mkfifo(CONTROL, 0600) < 0) { perror("mkfifo"); return 1; }
     int control = open_fifo(CONTROL);
@@ -182,7 +204,7 @@ int main(void)
             if (!req || sscanf(msg, "GET %255s", req->name) != 1) {
                 free(req);
                 int64_t error = -1;
-                write_all(c->rx, &error, sizeof(error));
+                write_reply(c->rx, &error, sizeof(error));
                 continue;
             }
             req->client = c;
