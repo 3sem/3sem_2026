@@ -3,6 +3,7 @@
 
 #define SOCKET_CONNECTION_PATH "/tmp/clientServer.sock"
 #define MAX_CLIENTS 64
+#define WORKER_COUNT 4
 #define DOWNLOAD_DIRECTORY "downloads"
 
 typedef enum {
