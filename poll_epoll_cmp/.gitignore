@@ -1,0 +1,4 @@
+bench
+__pycache__/
+summary.csv
+comparison.svg
