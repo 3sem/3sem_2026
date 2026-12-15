@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-# Run: python3 test.py (Linux, gcc and patch are required).
 import ctypes
 import mmap
 import os
@@ -40,8 +38,6 @@ def main():
                           ("monitor.c", "commands.c", "samples.c")),
                         "-o", str(monitor)], check=True)
 
-        # A pipe with no readers produces POLLERR on its write end.
-        # Give it to the monitor as stdin to test error handling.
         reader, writer = os.pipe()
         os.close(reader)
         log = root / "monitor.log"
@@ -116,7 +112,6 @@ def main():
                 removed, _ = wait_version(lambda lines: not lines)
                 print("OK: mapping removed")
 
-            # Undo each diff after creation, then check every byte of that version.
             for n in range(removed, created, -1):
                 apply_diff(version, archive / f"{n:06d}.diff", reverse=True)
             assert version.read_bytes() == created_version

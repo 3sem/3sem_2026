@@ -64,7 +64,7 @@ int main(int argc, char** argv)
     umask(077);
     if (mkdir(argv[2 + offset], 0700) == -1 || chdir(argv[2 + offset]) == -1) { perror("directory"); return 1; }
     if (snapshot(pid, "initial") == -1) return 1;
-    /* Use exactly the same initial state for the first diff. */
+
     if (link("initial", "previous") == -1 || mkfifo("control.fifo", 0600) == -1) { perror("setup"); return 1; }
     struct sigaction sa = {0};
     sa.sa_handler = stop; sigemptyset(&sa.sa_mask);
@@ -86,7 +86,6 @@ int main(int argc, char** argv)
             short events = fds[i].revents;
             const char* channel = i == 0 ? "control.fifo" : "stdin";
 
-            /* poll reports errors even though events requests only POLLIN. */
             if (events & (POLLERR | POLLNVAL)) {
                 fprintf(stderr, "%s: %s\n", channel,
                         events & POLLNVAL ? "POLLNVAL" : "POLLERR");
