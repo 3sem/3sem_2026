@@ -13,8 +13,8 @@ typedef enum errorCode_t {
 } errorCode_t;
 
 enum {
-    MAX_PIPES = 10000,
-    ITERATIONS = 20000,
+    MAX_PIPES = 50000,
+    ITERATIONS = 1000,
     REPEATS = 5,
     WARMUP_ITERATIONS = 1000,
     RANDOM_SEED = 42,

@@ -2,5 +2,5 @@
 set -eu
 cd -- "$(dirname -- "$0")"
 make
-ulimit -n 32768
+ulimit -n 131072
 taskset -c 0 ./bench > results.csv

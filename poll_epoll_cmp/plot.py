@@ -32,6 +32,8 @@ with (root / "summary.csv").open("w") as output:
 
 ax.set(xlabel="Число наблюдаемых дескрипторов", ylabel="Время итерации, мкс",
        title="poll и epoll: один готовый дескриптор")
+ax.set_xscale("log")
+ax.set_yscale("log")
 ax.grid(alpha=0.25)
 ax.legend()
 fig.savefig(root / "comparison.png", dpi=180)
