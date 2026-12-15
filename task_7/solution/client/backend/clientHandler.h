@@ -14,4 +14,4 @@ typedef int (*ReplyHandler)(const ReplyContext *context);
 
 ReplyHandler getReplyHandler(ServerCommand command);
 
-#endif /* CLIENT_HANDLER_H */
+#endif

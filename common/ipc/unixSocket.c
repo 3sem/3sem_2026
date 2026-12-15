@@ -1,6 +1,7 @@
 #include "unixSocket.h"
 
 #include <errno.h>
+#include <poll.h>
 #include <stdio.h>
 #include <sys/socket.h>
 #include <sys/un.h>
@@ -56,13 +57,27 @@ int connectUnixStream(const char *path)
 
 int sendUnixStream(int fd, const void *data, size_t size)
 {
+    return sendUnixStreamWithTimeout(fd, data, size, -1);
+}
+
+int sendUnixStreamWithTimeout(int fd, const void *data, size_t size, int timeoutMs)
+{
     const unsigned char *next = data;
+    int flags = MSG_NOSIGNAL | (timeoutMs >= 0 ? MSG_DONTWAIT : 0);
 
     while (size > 0) {
-        ssize_t sent = send(fd, next, size, MSG_NOSIGNAL);
+        ssize_t sent = send(fd, next, size, flags);
         if (sent == -1) {
             if (errno == EINTR)
                 continue;
+            if (timeoutMs >= 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+                struct pollfd socket = { .fd = fd, .events = POLLOUT };
+                int ready = poll(&socket, 1, timeoutMs);
+                if (ready > 0 || (ready < 0 && errno == EINTR))
+                    continue;
+                if (ready == 0)
+                    errno = ETIMEDOUT;
+            }
             return -1;
         }
         if (sent == 0) {

@@ -1,8 +1,8 @@
 #ifndef SERVER_DISPATCHER_H
 #define SERVER_DISPATCHER_H
 
-#include "frontend/serverTransmit.h"
+#include "server.h"
 
-int serverLoop(ServerTransmit_t *transmit, int stopFd);
+int serverLoop(Server_t *server, int stopFd);
 
 #endif

@@ -172,7 +172,6 @@ int reallocFileBuffer(FileBuffer* buffer, size_t newSize)
         return 0;
     }
 
-    // printf("newSize = %lu\n", newSize);
     char* newData = realloc(buffer->data, newSize);
     if (!newData) {
         perror("buffer realloc");

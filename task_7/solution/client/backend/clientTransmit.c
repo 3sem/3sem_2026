@@ -69,7 +69,6 @@ static bool readReplyHeader(int socketFd, char *header, size_t capacity)
 {
     size_t used = 0;
     while (used < capacity) {
-        /* The same receive buffer may already contain binary payload. */
         char *next = header + used;
         ssize_t available = recv(socketFd, next, capacity - used, MSG_PEEK);
         if (available == -1 && errno == EINTR)

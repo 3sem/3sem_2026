@@ -3,7 +3,6 @@
 
 #include "requestProtocol.h"
 
-/* The returned argument points into line. */
 ServerRequest getUserCommand(char *line, size_t capacity);
 
-#endif /* CLIENT_INPUT_H */
+#endif

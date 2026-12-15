@@ -5,4 +5,4 @@
 
 const ModeDescription_t* flagsHandle(int argc, char *argv[]);
 
-#endif /* UI_H */
+#endif

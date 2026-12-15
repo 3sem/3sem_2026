@@ -9,23 +9,24 @@
 #include <sys/signalfd.h>
 #include <unistd.h>
 
-static int buildFdSets(const ServerTransmit_t *transmit, int stopFd,
-                       fd_set *readable, fd_set *writable);
-static int processReadySockets(ServerTransmit_t *transmit, const fd_set *readable,
-                               const fd_set *writable);
+static int buildFdSets(const Server_t *server, int stopFd, fd_set *readable);
+static int processReadySockets(Server_t *server, const fd_set *readable);
+static int processCompletions(Server_t *server);
 
-int serverLoop(ServerTransmit_t *transmit, int stopFd)
+int serverLoop(Server_t *server, int stopFd)
 {
-    if (stopFd < 0 || stopFd >= FD_SETSIZE ||
-        transmit->listenerFd < 0 || transmit->listenerFd >= FD_SETSIZE) {
+    int listener = server->transmit.listenerFd;
+    int completion = server->completionPipe[0];
+    if (stopFd < 0 || stopFd >= FD_SETSIZE || listener < 0 || listener >= FD_SETSIZE ||
+        completion < 0 || completion >= FD_SETSIZE) {
         fprintf(stderr, "Invalid descriptor for select()\n");
         return -1;
     }
 
     while (1) {
-        fd_set readable, writable;
-        int maxFd = buildFdSets(transmit, stopFd, &readable, &writable);
-        if (select(maxFd + 1, &readable, &writable, NULL, NULL) == -1) {
+        fd_set readable;
+        int maxFd = buildFdSets(server, stopFd, &readable);
+        if (select(maxFd + 1, &readable, NULL, NULL, NULL) == -1) {
             if (errno == EINTR)
                 continue;
             perror("select");
@@ -42,70 +43,96 @@ int serverLoop(ServerTransmit_t *transmit, int stopFd)
             }
             return 0;
         }
-        if (processReadySockets(transmit, &readable, &writable) == -1)
+        if (FD_ISSET(completion, &readable) && processCompletions(server) == -1)
+            return -1;
+        if (processReadySockets(server, &readable) == -1)
             return -1;
     }
 }
 
-static int buildFdSets(const ServerTransmit_t *transmit, int stopFd,
-                       fd_set *readable, fd_set *writable)
+static int buildFdSets(const Server_t *server, int stopFd, fd_set *readable)
 {
+    int listener = server->transmit.listenerFd;
+    int completion = server->completionPipe[0];
     FD_ZERO(readable);
-    FD_ZERO(writable);
     FD_SET(stopFd, readable);
-    FD_SET(transmit->listenerFd, readable);
-    int maxFd = transmit->listenerFd > stopFd ? transmit->listenerFd : stopFd;
+    FD_SET(listener, readable);
+    FD_SET(completion, readable);
+    int maxFd = listener > stopFd ? listener : stopFd;
+    if (completion > maxFd)
+        maxFd = completion;
 
     for (size_t i = 0; i < MAX_CLIENTS; ++i) {
-        const Connection_t *connection = &transmit->connections[i];
-        if (connection->fd < 0)
+        const Connection_t *connection = &server->transmit.connections[i];
+        if (connection->fd < 0 || connection->busy)
             continue;
-        if (hasPendingResponse(&connection->response))
-            FD_SET(connection->fd, writable);
-        else
-            FD_SET(connection->fd, readable);
+        FD_SET(connection->fd, readable);
         if (connection->fd > maxFd)
             maxFd = connection->fd;
     }
     return maxFd;
 }
 
-static void dispatchNextCommand(Connection_t *connection)
+static void dispatchNextCommand(Server_t *server, size_t index)
 {
-    char line[MAX_COMMAND_LENGTH + 1];
-    CommandStatus status = takeCommand(connection, line);
+    Connection_t *connection = &server->transmit.connections[index];
+    RequestTask_t *request = &server->tasks[index];
+    CommandStatus status = takeCommand(connection, request->command);
     if (status == COMMAND_INCOMPLETE)
         return;
-    if (status == COMMAND_MALFORMED || executeRequest(line, &connection->response) == -1)
+    if (status == COMMAND_MALFORMED) {
         disconnectClient(connection);
+        return;
+    }
+
+    request->connectionIndex = index;
+    request->socketFd = connection->fd;
+    request->completionFd = server->completionPipe[1];
+    Task_t task = { .function = executeRequestTask, .arg = request };
+    if (submitTask(&server->pool, task) == -1) {
+        perror("submitTask");
+        disconnectClient(connection);
+        return;
+    }
+    connection->busy = true;
 }
 
-static int processReadySockets(ServerTransmit_t *transmit, const fd_set *readable,
-                               const fd_set *writable)
+static int processCompletions(Server_t *server)
 {
+    TaskResult_t results[MAX_CLIENTS];
+    ssize_t bytes = read(server->completionPipe[0], results, sizeof(results));
+    if (bytes == -1 && errno == EINTR)
+        return 0;
+    if (bytes <= 0 || (size_t)bytes % sizeof(results[0]) != 0) {
+        fprintf(stderr, "Invalid completion pipe read\n");
+        return -1;
+    }
+
+    for (size_t i = 0; i < (size_t)bytes / sizeof(results[0]); ++i) {
+        size_t index = results[i].connectionIndex;
+        if (index >= MAX_CLIENTS || !server->transmit.connections[index].busy)
+            return -1;
+        Connection_t *connection = &server->transmit.connections[index];
+        connection->busy = false;
+        if (results[i].status == TASK_CONNECTION_ERROR)
+            disconnectClient(connection);
+        else
+            dispatchNextCommand(server, index);
+    }
+    return 0;
+}
+
+static int processReadySockets(Server_t *server, const fd_set *readable)
+{
+    ServerTransmit_t *transmit = &server->transmit;
     for (size_t i = 0; i < MAX_CLIENTS; ++i) {
         Connection_t *connection = &transmit->connections[i];
-        if (connection->fd < 0)
+        if (connection->fd < 0 || connection->busy || !FD_ISSET(connection->fd, readable))
             continue;
-        if (FD_ISSET(connection->fd, writable)) {
-            ResponseStatus status = writeClient(connection);
-            if (status == RESPONSE_PENDING)
-                continue;
-            if (status == RESPONSE_ERROR) {
-                disconnectClient(connection);
-                continue;
-            }
-        } else if (FD_ISSET(connection->fd, readable)) {
-            if (readClient(connection) == -1) {
-                disconnectClient(connection);
-                continue;
-            }
-        } else {
-            continue;
-        }
-
-        /* The next command may already be buffered when a reply finishes. */
-        dispatchNextCommand(connection);
+        if (readClient(connection) == -1)
+            disconnectClient(connection);
+        else
+            dispatchNextCommand(server, i);
     }
 
     if (FD_ISSET(transmit->listenerFd, readable))

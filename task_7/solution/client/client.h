@@ -3,4 +3,4 @@
 
 int runClient();
 
-#endif /* CLIENT_H */
+#endif

@@ -14,7 +14,7 @@
 int initServerTransmit(ServerTransmit_t *transmit)
 {
     for (size_t i = 0; i < MAX_CLIENTS; ++i)
-        transmit->connections[i] = (Connection_t){ .fd = -1, .response.fileFd = -1 };
+        transmit->connections[i] = (Connection_t){ .fd = -1 };
 
     transmit->listenerFd = openUnixStreamListener(SOCKET_CONNECTION_PATH, MAX_CLIENTS);
     if (transmit->listenerFd == -1)
@@ -27,7 +27,7 @@ int disconnectClient(Connection_t *connection)
 {
     int fd = connection->fd;
 
-    resetResponse(&connection->response);
+    connection->busy = false;
     connection->fd = -1;
     connection->used = 0;
     if (close(fd) == -1) {
@@ -73,7 +73,6 @@ CommandStatus takeCommand(Connection_t *connection, char line[static MAX_COMMAND
     memcpy(line, connection->buffer, length);
     line[length] = '\0';
 
-    /* A single recv() may include the start of the next request. */
     connection->used -= length + 1;
     memmove(connection->buffer, newline + 1, connection->used);
     return COMMAND_READY;
@@ -93,14 +92,6 @@ int readClient(Connection_t *connection)
 
     connection->used += (size_t)count;
     return 0;
-}
-
-ResponseStatus writeClient(Connection_t *connection)
-{
-    ResponseStatus status = sendResponseStep(connection->fd, &connection->response);
-    if (status == RESPONSE_DONE)
-        resetResponse(&connection->response);
-    return status;
 }
 
 int destroyServerTransmit(ServerTransmit_t *transmit)

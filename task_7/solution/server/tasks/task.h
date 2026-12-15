@@ -8,4 +8,4 @@ typedef struct {
     void *arg; /* Borrowed until the function returns. */
 } Task_t;
 
-#endif /* SERVER_TASK_H */
+#endif

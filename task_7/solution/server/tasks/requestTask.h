@@ -23,4 +23,4 @@ typedef struct {
     TaskStatus status;
 } TaskResult_t;
 
-#endif /* REQUEST_TASK_H */
+#endif

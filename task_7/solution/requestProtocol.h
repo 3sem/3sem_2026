@@ -48,4 +48,4 @@ typedef struct {
 int formatReply(char *header, size_t capacity, ServerReply reply);
 bool parseReply(const char *header, ServerReply *reply);
 
-#endif /* REQUEST_PROTOCOL_H */
+#endif

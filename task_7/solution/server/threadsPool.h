@@ -19,10 +19,9 @@ typedef struct {
 
 /* Keep the pool at the same address until all workers have joined. */
 int initThreadsPool(ThreadsPool_t *pool, size_t threadCount, size_t queueCapacity);
-/* Copies task, borrowing task.arg until completion. Returns 0 on acceptance,
- * or -1 with errno set (EAGAIN if full, ECANCELED if stopping, EINVAL if invalid). */
+/* EAGAIN if full, ECANCELED if stopping. */
 int submitTask(ThreadsPool_t *pool, Task_t task);
 /* Stop external producers before destroying the pool. Drains accepted tasks. */
 void destroyThreadsPool(ThreadsPool_t *pool);
 
-#endif /* THREADS_POOL_H */
+#endif
