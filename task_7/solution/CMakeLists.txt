@@ -35,5 +35,8 @@ set_target_properties(task_7 PROPERTIES
 )
 
 target_include_directories(task_7 PRIVATE . ../..)
+if(DEFINED SOCKET_CONNECTION_PATH)
+    target_compile_definitions(task_7 PRIVATE SOCKET_CONNECTION_PATH="${SOCKET_CONNECTION_PATH}")
+endif()
 target_compile_options(task_7 PRIVATE -Wall -Wextra -Wpedantic)
 target_link_libraries(task_7 PRIVATE Threads::Threads)

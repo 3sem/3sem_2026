@@ -1,7 +1,9 @@
 #ifndef SETTINGS_H
 #define SETTINGS_H
 
+#ifndef SOCKET_CONNECTION_PATH
 #define SOCKET_CONNECTION_PATH "/tmp/clientServer.sock"
+#endif
 #define MAX_CLIENTS 64
 #define WORKER_COUNT 4
 #define SEND_TIMEOUT_MS 30000
