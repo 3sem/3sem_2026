@@ -53,7 +53,7 @@ int main(int argc, char **argv)
     if (tx < 0 || rx < 0 || control < 0) { perror("open"); goto done; }
     char msg[MESSAGE] = {0};
     snprintf(msg, sizeof(msg), "REGISTER %s %s", tx_path, rx_path);
-    /* A single write of PIPE_BUF bytes or less is atomic on a FIFO. */
+
     ssize_t n;
     do { n = write(control, msg, sizeof(msg)); } while (n < 0 && errno == EINTR);
     if (n != sizeof(msg)) { perror("register"); goto done; }

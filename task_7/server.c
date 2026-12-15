@@ -29,7 +29,6 @@ static void stop(int sig)
     running = 0;
 }
 
-/* A broken pipe must fail only the current reply, not the server. */
 static int write_reply(int fd, const void *data, size_t size)
 {
     if (write_all(fd, data, size) == 0) return 0;
@@ -195,6 +194,6 @@ int main(void)
     }
     unlink(CONTROL);
     close(control);
-    /* Process exit closes remaining descriptors and terminates workers. */
+
     return 0;
 }
