@@ -53,8 +53,7 @@ static int measure(int n, int k)
         if (epoll_ctl(ep, EPOLL_CTL_ADD, fd, &event) < 0) goto done;
     }
     uint64_t one = 1;
-    /* Keep exactly k descriptors readable throughout every measurement.
-       Spread ready descriptors uniformly across the set. */
+
     for (int i = 0; i < k; i++) {
         int index = (i + 1) * n / k - 1;
         if (write(p[index].fd, &one, sizeof(one)) != sizeof(one)) goto done;
@@ -104,7 +103,7 @@ done:
 int main(void)
 {
     const int counts[] = {10, 50, 100, 500, 1000};
-    /* -1 means one ready descriptor, regardless of n. */
+
     const int shares[] = {0, -1, 10, 50, 100};
     puts("Scenario\tDescriptors\tReady\tpoll (us)\tselect (us)\tepoll (us)");
     for (size_t s = 0; s < sizeof(shares) / sizeof(shares[0]); s++) {
