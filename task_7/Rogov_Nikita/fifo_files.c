@@ -25,11 +25,12 @@
 #include <string.h>
 #include <sys/select.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 enum { CLIENTS = 64, MESSAGE = 256, TIMEOUT = 10000 };
-struct client { int tx, rx, busy; };
-struct job { int slot, rx, directory, done; char name[MESSAGE]; };
+struct client { int tx, rx; pid_t worker; };
+struct job { int rx, directory; char name[MESSAGE]; };
 static volatile sig_atomic_t stopped;
 
 static void stop(int sig)
@@ -98,14 +99,7 @@ static void *send_file(void *argument)
     }
     if (file >= 0)
         close(file);
-    int completed = failed ? -job->slot - 1 : job->slot;
-    /* Один int помещается в PIPE_BUF. Основной цикл снова добавит TX в select. */
-    ssize_t written;
-    do {
-        written = write(job->done, &completed, sizeof(completed));
-    } while (written < 0 && errno == EINTR);
-    free(job);
-    return NULL;
+    return failed ? job : NULL;
 }
 
 static void close_client(struct client *client)
@@ -121,49 +115,114 @@ static void register_client(struct client clients[], char message[])
     if (sscanf(message, "REGISTER %255s %255s %c", tx, rx, &extra) != 2)
         return;
 
-    int out = open_fifo(rx, O_RDWR);
-    if (out < 0)
+    int keeper = open_fifo(rx, O_RDWR);
+    if (keeper < 0)
         return;
+
     int slot = 0;
     while (slot < CLIENTS && clients[slot].tx >= 0)
         ++slot;
-    int in = slot < CLIENTS ? open_fifo(tx, O_RDWR) : -1;
-    if (in < 0 || in >= FD_SETSIZE || write(out, "ACK", 4) != 4) {
+    int setup = slot < CLIENTS ? open_fifo(tx, O_RDWR) : -1;
+    int in = setup >= 0 ? open_fifo(tx, O_RDONLY) : -1;
+    int out = in >= 0 ? open_fifo(rx, O_WRONLY) : -1;
+    if (setup >= 0)
+        close(setup);
+    /* После открытия FIFO сохраняем только нужные направления: EOF и EPIPE
+       теперь зависят от клиента, а не от дескрипторов самого сервера. */
+    if (in < 0 || in >= FD_SETSIZE || out < 0 || write(out, "ACK", 4) != 4) {
         if (in >= 0)
             close(in);
-        (void)write(out, "ERR", 4);
-        close(out);
-        return;
+        if (out >= 0)
+            close(out);
+        (void)write(keeper, "ERR", 4);
+    } else {
+        clients[slot] = (struct client){.tx = in, .rx = out};
     }
-    clients[slot] = (struct client){.tx = in, .rx = out};
+    close(keeper);
 }
 
-static void handle_client(struct client clients[], int slot, int directory, int done,
-                          const pthread_attr_t *attributes)
+static pid_t start_worker(struct client clients[], int slot, int directory,
+                          int control, const char *name)
+{
+    sigset_t signals, old;
+    sigemptyset(&signals);
+    sigaddset(&signals, SIGINT);
+    sigaddset(&signals, SIGTERM);
+    if (sigprocmask(SIG_BLOCK, &signals, &old) < 0)
+        return -1;
+
+    pid_t worker = fork();
+    if (worker == 0) {
+        /* Сервер однопоточный в момент fork. Потомок переживает его завершение. */
+        if (setsid() < 0 || signal(SIGINT, SIG_IGN) == SIG_ERR ||
+            signal(SIGTERM, SIG_DFL) == SIG_ERR ||
+            sigprocmask(SIG_SETMASK, &old, NULL) < 0)
+            _exit(1);
+
+        struct job job = {.rx = clients[slot].rx, .directory = directory};
+        strcpy(job.name, name);
+        close(control);
+        for (int i = 0; i < CLIENTS; ++i) {
+            if (clients[i].tx >= 0)
+                close(clients[i].tx);
+            if (i != slot && clients[i].rx >= 0)
+                close(clients[i].rx);
+        }
+        pthread_t thread;
+        void *failed;
+        if (pthread_create(&thread, NULL, send_file, &job) != 0 ||
+            pthread_join(thread, &failed) != 0)
+            _exit(1);
+        _exit(failed != NULL);
+    }
+    sigprocmask(SIG_SETMASK, &old, NULL);
+    return worker;
+}
+
+static void handle_client(struct client clients[], int slot, int directory, int control)
 {
     struct client *client = &clients[slot];
     char message[MESSAGE];
-    if (read(client->tx, message, sizeof(message)) != sizeof(message))
+    ssize_t count = read(client->tx, message, sizeof(message));
+    if (count < 0 && (errno == EAGAIN || errno == EINTR))
         return;
+    if (count != sizeof(message)) {
+        close_client(client);
+        return;
+    }
     message[MESSAGE - 1] = '\0';
     if (!strcmp(message, "QUIT")) {
         close_client(client);
         return;
     }
-    struct job *job = malloc(sizeof(*job));
-    if (job && !strncmp(message, "GET ", 4)) {
-        *job = (struct job){.slot = slot, .rx = client->rx, .directory = directory, .done = done};
-        strcpy(job->name, message + 4);
-        pthread_t thread;
-        if (pthread_create(&thread, attributes, send_file, job) == 0) {
-            client->busy = 1;
+
+    if (!strncmp(message, "GET ", 4)) {
+        pid_t worker = start_worker(clients, slot, directory, control, message + 4);
+        if (worker > 0) {
+            client->worker = worker;
             return;
         }
     }
-    free(job);
     int64_t error = -1;
     if (write(client->rx, &error, sizeof(error)) != sizeof(error))
         close_client(client);
+}
+
+static void reap_workers(struct client clients[])
+{
+    int status;
+    pid_t child;
+    while ((child = waitpid(-1, &status, WNOHANG)) > 0) {
+        for (int i = 0; i < CLIENTS; ++i) {
+            if (clients[i].worker == child) {
+                if (!WIFEXITED(status) || WEXITSTATUS(status))
+                    close_client(&clients[i]);
+                else
+                    clients[i].worker = 0;
+                break;
+            }
+        }
+    }
 }
 
 static int serve(const char *control_path, const char *root)
@@ -176,54 +235,38 @@ static int serve(const char *control_path, const char *root)
         return 1;
     }
     int control = open_fifo(control_path, O_RDWR);
-    int done[2] = {-1, -1}, result = 1;
-    pthread_attr_t attributes;
-    if (control < 0 || control >= FD_SETSIZE || pipe(done) < 0 ||
-        done[0] >= FD_SETSIZE || pthread_attr_init(&attributes) != 0)
-        goto cleanup;
-    if (pthread_attr_setdetachstate(&attributes, PTHREAD_CREATE_DETACHED) != 0) {
-        pthread_attr_destroy(&attributes);
-        goto cleanup;
-    }
-
     struct client clients[CLIENTS];
     for (int i = 0; i < CLIENTS; ++i)
         clients[i] = (struct client){.tx = -1, .rx = -1};
+    if (control < 0 || control >= FD_SETSIZE)
+        goto cleanup;
+
     puts("Server ready");
     fflush(stdout);
     while (!stopped) {
+        reap_workers(clients);
         fd_set read_set;
         FD_ZERO(&read_set);
         FD_SET(control, &read_set);
-        FD_SET(done[0], &read_set);
-        int highest = control > done[0] ? control : done[0];
+        int highest = control;
         for (int i = 0; i < CLIENTS; ++i) {
             int fd = clients[i].tx;
-            if (fd >= 0 && !clients[i].busy) {
+            if (fd >= 0 && !clients[i].worker) {
                 FD_SET(fd, &read_set);
                 if (fd > highest)
                     highest = fd;
             }
         }
-        /* Один select на итерацию, read только на готовых дескрипторах. */
+        /* Тайм-аут позволяет собрать завершившихся потомков даже без новых команд. */
         struct timeval timeout = {.tv_sec = 1};
         if (select(highest + 1, &read_set, NULL, NULL, &timeout) < 0) {
             if (errno == EINTR)
                 continue;
             break;
         }
-        if (FD_ISSET(done[0], &read_set)) {
-            int completed;
-            if (read(done[0], &completed, sizeof(completed)) == sizeof(completed)) {
-                if (completed < 0)
-                    close_client(&clients[-completed - 1]);
-                else
-                    clients[completed].busy = 0;
-            }
-        }
         for (int i = 0; i < CLIENTS; ++i)
-            if (clients[i].tx >= 0 && !clients[i].busy && FD_ISSET(clients[i].tx, &read_set))
-                handle_client(clients, i, directory, done[1], &attributes);
+            if (clients[i].tx >= 0 && !clients[i].worker && FD_ISSET(clients[i].tx, &read_set))
+                handle_client(clients, i, directory, control);
         if (FD_ISSET(control, &read_set)) {
             char message[MESSAGE];
             if (read(control, message, sizeof(message)) == sizeof(message)) {
@@ -232,12 +275,15 @@ static int serve(const char *control_path, const char *root)
             }
         }
     }
-    result = stopped ? 0 : 1;
-    pthread_attr_destroy(&attributes);
 cleanup:
-    /* При выходе из main ОС закрывает оставшиеся дескрипторы потоков. */
+    for (int i = 0; i < CLIENTS; ++i)
+        if (clients[i].tx >= 0)
+            close_client(&clients[i]);
+    if (control >= 0)
+        close(control);
+    close(directory);
     unlink(control_path);
-    return result;
+    return stopped ? 0 : 1;
 }
 
 static int download(const char *control_path, const char *name, const char *path)
@@ -253,6 +299,7 @@ static int download(const char *control_path, const char *name, const char *path
     int in = -1, out = -1, control = -1, file = -1, registered = 0, result = 1;
     if (mkfifo(tx, 0600) < 0 || mkfifo(rx, 0600) < 0 ||
         (in = open_fifo(rx, O_RDWR)) < 0 ||
+        (out = open_fifo(tx, O_RDWR)) < 0 ||
         (control = open_fifo(control_path, O_WRONLY)) < 0)
         goto cleanup;
 
@@ -261,9 +308,6 @@ static int download(const char *control_path, const char *name, const char *path
         transfer(in, ack, sizeof(ack), 0) < 0 || memcmp(ack, "ACK", 4))
         goto cleanup;
 
-    out = open_fifo(tx, O_WRONLY);
-    if (out < 0)
-        goto cleanup;
     registered = 1;
     file = open(path, O_WRONLY | O_CREAT | O_EXCL, 0600);
     if (file < 0)
