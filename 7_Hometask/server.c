@@ -87,6 +87,9 @@ int prepareReadSet(const Server *server, fd_set *readSet) {
         maxFd = server->signalFd;
     }
     for (size_t i = 0; i < server->clientCount; ++i) {
+        if (server->clients[i].closing) {
+            continue;
+        }
         int fd = server->clients[i].txFd;
         FD_SET(fd, readSet);
         if (fd > maxFd) {
@@ -134,12 +137,12 @@ errorCode_t serverLoop(Server *server) {
 
         for (size_t i = 0; i < clientCount; ++i) {
             int fd = server->clients[i].txFd;
-            if (!FD_ISSET(fd, &readySet)) {
+            if (server->clients[i].closing || !FD_ISSET(fd, &readySet)) {
                 continue;
             }
 
             errorCode_t result = handleCommandLines(fd, &server->clients[i].input,
-                                                    handleGETCommand, server, &server->clients[i]);
+                                                    handleClientCommand, server, &server->clients[i]);
             if (result != errSUCCESS) {
                 return result;
             }
@@ -267,6 +270,8 @@ errorCode_t registerClient(Server *server, Client *client, char *command) {
     client->txFd = txFd;
     client->rxFd = rxFd;
     client->input = (CommandBuffer){0};
+    client->pendingTaskCount = 0;
+    client->closing = false;
     server->clientCount++;
 
     return errSUCCESS;
@@ -299,6 +304,9 @@ errorCode_t handleCommandLines(int fd, CommandBuffer *input,
                 fprintf(stderr, "Command failed: %d\n", result);
             }
             input->length = 0;
+            if (client && client->closing) {
+                return errSUCCESS;
+            }
         } else {
             if (input->length == sizeof(input->line) - 1) {
                 fprintf(stderr, "Command is too long\n");
@@ -310,7 +318,7 @@ errorCode_t handleCommandLines(int fd, CommandBuffer *input,
     return errSUCCESS;
 }
 
-errorCode_t handleGETCommand(Server *server, Client *client, char *line) {
+errorCode_t handleClientCommand(Server *server, Client *client, char *line) {
     assert(server);
     assert(client);
     assert(line);
@@ -321,11 +329,16 @@ errorCode_t handleGETCommand(Server *server, Client *client, char *line) {
     char *filename = strtok_r(NULL, COMMAND_DELIMITERS, &savePtr);
     char *extra = strtok_r(NULL, COMMAND_DELIMITERS, &savePtr);
 
+    if (commandName && strcmp(commandName, "QUIT") == 0 && !filename) {
+        client->closing = true;
+        return errSUCCESS;
+    }
+
     if (!commandName || strcmp(commandName, "GET") != 0 || !filename || extra) {
         return errCOMMAND;
     }
 
-    FileTask task = { .rxFd = client->rxFd };
+    FileTask task = { .client = client };
     strcpy(task.filename, filename);
     return addPoolTask(&server->pool, &task);
 }

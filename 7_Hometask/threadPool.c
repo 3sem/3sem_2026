@@ -69,6 +69,7 @@ errorCode_t cleanThreadPool(ThreadPool *pool) {
 errorCode_t addPoolTask(ThreadPool *pool, const FileTask *task) {
     assert(pool);
     assert(task);
+    assert(task->client);
 
     int error = pthread_mutex_lock(&pool->mutex);
     if (error != 0) {
@@ -78,6 +79,7 @@ errorCode_t addPoolTask(ThreadPool *pool, const FileTask *task) {
 
     errorCode_t result = pool->stopPool ? errPOOL_STOPPED : taskQueuePush(&pool->queue, task);
     if (result == errSUCCESS) {
+        ++task->client->pendingTaskCount;
         error = pthread_cond_signal(&pool->hasTasks);
         if (error != 0) {
             fprintf(stderr, "pthread_cond_signal: %s\n", strerror(error));
@@ -139,9 +141,12 @@ void *poolWorker(void *argument) {
         taskQueuePop(&pool->queue, &task);
         pthread_mutex_unlock(&pool->mutex);
 
-        errorCode_t result = sendFile(task.rxFd, task.filename);
+        errorCode_t result = sendFile(task.client->rxFd, task.filename);
         if (result != errSUCCESS) {
             fprintf(stderr, "File transfer failed: %d\n", result);
         }
+        pthread_mutex_lock(&pool->mutex);
+        --task.client->pendingTaskCount;
+        pthread_mutex_unlock(&pool->mutex);
     }
 }

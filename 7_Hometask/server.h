@@ -15,11 +15,13 @@ typedef struct {
     size_t length;
 } CommandBuffer;
 
-typedef struct {
+struct Client {
     int txFd;
     int rxFd;
     CommandBuffer input;
-} Client;
+    size_t pendingTaskCount;
+    bool closing;
+};
 
 typedef struct {
     int registrationFd;
@@ -44,7 +46,7 @@ errorCode_t serverLoop(Server *server);
 
 int prepareReadSet(const Server *server, fd_set *readSet);
 
-errorCode_t handleGETCommand(Server *server, Client *client, char *line);
+errorCode_t handleClientCommand(Server *server, Client *client, char *line);
 
 errorCode_t cleanServer(Server *server, const char *registrationPath);
 

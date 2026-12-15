@@ -7,8 +7,10 @@
 
 #include "consts.h"
 
+typedef struct Client Client;
+
 typedef struct {
-    int rxFd;
+    Client *client;
     char filename[MAX_COMMAND_LENGTH];
 } FileTask;
 

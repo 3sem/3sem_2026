@@ -152,6 +152,9 @@ int runClient(const char *registrationPath) {
     result = registerOnServer(&client, registrationPath);
     if (result == errSUCCESS) {
         result = clientLoop(&client);
+        if (result == errSUCCESS) {
+            result = writeFromBuffer(client.txFd, "QUIT\n", 5);
+        }
     }
     errorCode_t cleanupResult = cleanClient(&client);
     return result == errSUCCESS ? cleanupResult : result;
