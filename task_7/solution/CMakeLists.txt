@@ -16,11 +16,13 @@ add_executable(task_7
     server/server.c
     server/serverDispatcher.c
     server/serverExecutor.c
+    server/tasks/taskQueue.c
     server/frontend/serverTransmit.c
     server/frontend/serverResponse.c
     server/backend/serverHandler.c
 
     ../../common/helpers.c
+    ../../common/ringBuffer.c
     ../../common/fileBuffer.c
     ../../common/ipc/unixSocket.c
 )
