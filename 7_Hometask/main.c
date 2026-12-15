@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -8,6 +9,11 @@
 
 int main(int argc, char **argv) {
     assert(argv);
+
+    if (signal(SIGPIPE, SIG_IGN) == SIG_ERR) {
+        perror("signal SIGPIPE");
+        return EXIT_FAILURE;
+    }
 
     if (argc == 3 && strcmp(argv[1], "server") == 0) {
         return runServer(argv[2]);
