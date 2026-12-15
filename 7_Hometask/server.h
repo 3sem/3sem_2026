@@ -56,4 +56,8 @@ int runServer(const char *registrationPath);
 
 errorCode_t sendFile(int rxFd, const char *filename);
 
+errorCode_t closeClientConnection(Client *client);
+
+errorCode_t cleanClosedClients(Server *server);
+
 #endif

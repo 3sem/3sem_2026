@@ -86,8 +86,8 @@ int prepareReadSet(const Server *server, fd_set *readSet) {
     if (server->signalFd > maxFd) {
         maxFd = server->signalFd;
     }
-    for (size_t i = 0; i < server->clientCount; ++i) {
-        if (server->clients[i].closing) {
+    for (size_t i = 0; i < MAX_CLIENTS_COUNT; ++i) {
+        if (server->clients[i].txFd == INIT_FD || server->clients[i].closing) {
             continue;
         }
         int fd = server->clients[i].txFd;
@@ -98,6 +98,56 @@ int prepareReadSet(const Server *server, fd_set *readSet) {
     }
 
     return maxFd;
+}
+
+errorCode_t closeClientConnection(Client *client) {
+    assert(client);
+
+    errorCode_t result = errSUCCESS;
+    if (close(client->txFd) == -1) {
+        perror("close TX");
+        result = errCLOSE;
+    }
+    if (close(client->rxFd) == -1) {
+        perror("close RX");
+        result = errCLOSE;
+    }
+
+    client->txFd = INIT_FD;
+    client->rxFd = INIT_FD;
+
+    return result;
+}
+
+errorCode_t cleanClosedClients(Server *server) {
+    assert(server);
+
+    int error = pthread_mutex_lock(&server->pool.mutex);
+    if (error != 0) {
+        fprintf(stderr, "pthread_mutex_lock: %s\n", strerror(error));
+        return errTHREAD;
+    }
+
+    errorCode_t result = errSUCCESS;
+    for (size_t i = 0; i < MAX_CLIENTS_COUNT; ++i) {
+        Client *client = &server->clients[i];
+        if (client->txFd == INIT_FD || !client->closing || client->pendingTaskCount != 0) {
+            continue;
+        }
+        errorCode_t closeResult = closeClientConnection(client);
+        if (result == errSUCCESS) {
+            result = closeResult;
+        }
+        --server->clientCount;
+    }
+
+    error = pthread_mutex_unlock(&server->pool.mutex);
+    if (error != 0) {
+        fprintf(stderr, "pthread_mutex_unlock: %s\n", strerror(error));
+        return errTHREAD;
+    }
+
+    return result;
 }
 
 errorCode_t serverLoop(Server *server) {
@@ -111,7 +161,6 @@ errorCode_t serverLoop(Server *server) {
     CommandBuffer input = {0};
     while (1) {
         fd_set readySet;
-        size_t clientCount = server->clientCount;
         int maxFd = prepareReadSet(server, &readySet);
 
         int readyCount = select(maxFd + 1, &readySet, NULL, NULL, NULL);
@@ -127,22 +176,26 @@ errorCode_t serverLoop(Server *server) {
             return errSUCCESS;
         }
 
-        if (FD_ISSET(server->registrationFd, &readySet)) {
-            errorCode_t result = handleCommandLines(server->registrationFd, &input,
-                                                     registerClient, server, NULL);
-            if (result != errSUCCESS) {
-                return result;
-            }
-        }
-
-        for (size_t i = 0; i < clientCount; ++i) {
+        for (size_t i = 0; i < MAX_CLIENTS_COUNT; ++i) {
             int fd = server->clients[i].txFd;
-            if (server->clients[i].closing || !FD_ISSET(fd, &readySet)) {
+            if (fd == INIT_FD || server->clients[i].closing || !FD_ISSET(fd, &readySet)) {
                 continue;
             }
 
             errorCode_t result = handleCommandLines(fd, &server->clients[i].input,
                                                     handleClientCommand, server, &server->clients[i]);
+            if (result != errSUCCESS) {
+                return result;
+            }
+        }
+        errorCode_t result = cleanClosedClients(server);
+        if (result != errSUCCESS) {
+            return result;
+        }
+
+        if (FD_ISSET(server->registrationFd, &readySet)) {
+            result = handleCommandLines(server->registrationFd, &input,
+                                        registerClient, server, NULL);
             if (result != errSUCCESS) {
                 return result;
             }
@@ -161,17 +214,14 @@ errorCode_t cleanServer(Server *server, const char *registrationPath) {
         result = cleanThreadPool(&server->pool);
     }
 
-    for (size_t i = 0; i < server->clientCount; ++i) {
-        if (close(server->clients[i].txFd) == -1) {
-            perror("close TX");
-            result = errCLOSE;
+    for (size_t i = 0; i < MAX_CLIENTS_COUNT; ++i) {
+        if (server->clients[i].txFd == INIT_FD) {
+            continue;
         }
-        if (close(server->clients[i].rxFd) == -1) {
-            perror("close RX");
-            result = errCLOSE;
+        errorCode_t closeResult = closeClientConnection(&server->clients[i]);
+        if (result == errSUCCESS) {
+            result = closeResult;
         }
-        server->clients[i].txFd = INIT_FD;
-        server->clients[i].rxFd = INIT_FD;
     }
     server->clientCount = 0;
 
@@ -240,6 +290,12 @@ errorCode_t registerClient(Server *server, Client *client, char *command) {
         return errCOMMAND;
     }
 
+    size_t slot = 0;
+    while (server->clients[slot].txFd != INIT_FD) {
+        ++slot;
+    }
+    client = &server->clients[slot];
+
     int txFd = open(txPath, O_RDWR | O_NONBLOCK);
     if (txFd == -1) {
         perror("open");
@@ -265,8 +321,7 @@ errorCode_t registerClient(Server *server, Client *client, char *command) {
         return errWRITE;
     }
 
-    printf("Server registered client num %ld\n", server->clientCount);
-    client = &server->clients[server->clientCount];
+    printf("Server registered client num %zu\n", server->clientCount);
     client->txFd = txFd;
     client->rxFd = rxFd;
     client->input = (CommandBuffer){0};
