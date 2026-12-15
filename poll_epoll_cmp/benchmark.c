@@ -11,20 +11,7 @@
 
 #include "benchmark.h"
 
-typedef struct {
-    int readFd;
-    int writeFd;
-} Pipe;
-
-typedef struct {
-    Pipe *pipes;
-    struct pollfd *fds;
-    size_t count;
-    int epollFd;
-    bool useEpoll;
-} Benchmark;
-
-static uint64_t getTimeNs(void) {
+uint64_t getTimeNs(void) {
     struct timespec time;
     if (clock_gettime(CLOCK_MONOTONIC, &time) == -1) {
         perror("clock_gettime");
@@ -33,8 +20,9 @@ static uint64_t getTimeNs(void) {
     return (uint64_t)time.tv_sec * 1000000000ULL + (uint64_t)time.tv_nsec;
 }
 
-static errorCode_t cleanBenchmark(Benchmark *bench) {
+errorCode_t cleanBenchmark(Benchmark *bench) {
     errorCode_t result = errSUCCESS;
+
     for (size_t i = 0; i < bench->count; ++i) {
         if (close(bench->pipes[i].readFd) == -1) {
             perror("close read");
@@ -45,22 +33,15 @@ static errorCode_t cleanBenchmark(Benchmark *bench) {
             result = errCLOSE;
         }
     }
+
     if (bench->epollFd != INIT_FD && close(bench->epollFd) == -1) {
         perror("close epoll");
         result = errCLOSE;
     }
-    free(bench->pipes);
-    free(bench->fds);
     return result;
 }
 
-static errorCode_t initBenchmark(Benchmark *bench, size_t count) {
-    bench->pipes = calloc(count, sizeof(*bench->pipes));
-    bench->fds = calloc(count, sizeof(*bench->fds));
-    if (!bench->pipes || !bench->fds) {
-        perror("calloc");
-        return errALLOC;
-    }
+errorCode_t initBenchmark(Benchmark *bench, size_t count) {
     if (bench->useEpoll) {
         bench->epollFd = epoll_create1(0);
         if (bench->epollFd == INIT_FD) {
@@ -68,15 +49,18 @@ static errorCode_t initBenchmark(Benchmark *bench, size_t count) {
             return errEPOLL;
         }
     }
+
     for (size_t i = 0; i < count; ++i) {
         int fds[2];
         if (pipe(fds) == -1) {
             perror("pipe");
             return errPIPE;
         }
+
         bench->pipes[i] = (Pipe){ .readFd = fds[0], .writeFd = fds[1] };
         ++bench->count;
         bench->fds[i] = (struct pollfd){ .fd = fds[0], .events = POLLIN };
+
         if (bench->useEpoll) {
             struct epoll_event event = { .events = EPOLLIN };
             event.data.u32 = (uint32_t)i;
@@ -89,7 +73,7 @@ static errorCode_t initBenchmark(Benchmark *bench, size_t count) {
     return errSUCCESS;
 }
 
-static errorCode_t findReadyPipe(Benchmark *bench, size_t *ready) {
+errorCode_t findReadyPipe(Benchmark *bench, size_t *ready) {
     if (bench->useEpoll) {
         struct epoll_event event;
         if (epoll_wait(bench->epollFd, &event, 1, 0) != 1) {
@@ -102,6 +86,7 @@ static errorCode_t findReadyPipe(Benchmark *bench, size_t *ready) {
             fprintf(stderr, "poll: expected one event\n");
             return errPOLL;
         }
+
         for (size_t i = 0; i < bench->count; ++i) {
             if (bench->fds[i].revents & POLLIN) {
                 *ready = i;
@@ -111,16 +96,19 @@ static errorCode_t findReadyPipe(Benchmark *bench, size_t *ready) {
     return errSUCCESS;
 }
 
-static errorCode_t runIterations(Benchmark *bench, long iterations) {
+errorCode_t runIterations(Benchmark *bench, long iterations) {
     for (long iteration = 0; iteration < iterations; ++iteration) {
         size_t selected = (size_t)rand() % bench->count;
+
         char byte = 'x';
         if (write(bench->pipes[selected].writeFd, &byte, 1) != 1) {
             perror("write");
             return errWRITE;
         }
+
         size_t ready = bench->count;
         errorCode_t result = findReadyPipe(bench, &ready);
+
         if (result != errSUCCESS) {
             return result;
         }
@@ -133,29 +121,34 @@ static errorCode_t runIterations(Benchmark *bench, long iterations) {
             return errREAD;
         }
     }
+
     return errSUCCESS;
 }
 
-errorCode_t runBenchmark(bool useEpoll, size_t count, long iterations) {
-    assert(count > 0);
-    assert(iterations > 0);
+errorCode_t runBenchmark(bool useEpoll, size_t count) {
+    assert(count > 0 && count <= MAX_PIPES);
 
     Benchmark bench = { .epollFd = INIT_FD, .useEpoll = useEpoll };
     errorCode_t result = initBenchmark(&bench, count);
+
     if (result == errSUCCESS) {
         srand(RANDOM_SEED);
         result = runIterations(&bench, WARMUP_ITERATIONS);
     }
+
     if (result == errSUCCESS) {
         srand(RANDOM_SEED);
         uint64_t start = getTimeNs();
-        result = runIterations(&bench, iterations);
+
+        result = runIterations(&bench, ITERATIONS);
+
         uint64_t elapsed = getTimeNs() - start;
         if (result == errSUCCESS) {
             printf("%s,%zu,%ld,%" PRIu64 ",%.3f\n", useEpoll ? "epoll" : "poll",
-                   count, iterations, elapsed, (double)elapsed / (double)iterations);
+                   count, (long)ITERATIONS, elapsed, (double)elapsed / ITERATIONS);
         }
     }
+
     errorCode_t cleanupResult = cleanBenchmark(&bench);
     return result == errSUCCESS ? cleanupResult : result;
 }

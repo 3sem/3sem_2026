@@ -1,33 +1,24 @@
-#include <assert.h>
-#include <errno.h>
-#include <limits.h>
 #include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
 
 #include "benchmark.h"
 
-static bool parseNumber(const char *text, long *number) {
-    assert(text);
-    assert(number);
+int main(void) {
+    const size_t counts[] = {10, 100, 1000, 5000, 10000};
+    size_t countSize = sizeof(counts) / sizeof(counts[0]);
 
-    char *end = NULL;
-    errno = 0;
-    *number = strtol(text, &end, 10);
-    return errno == 0 && end != text && *end == '\0' &&
-           *number > 0 && *number <= INT_MAX;
-}
-
-int main(int argc, char **argv) {
-    assert(argv);
-
-    long count = 0;
-    long iterations = 0;
-    if (argc != 4 || (strcmp(argv[1], "poll") != 0 && strcmp(argv[1], "epoll") != 0) ||
-        !parseNumber(argv[2], &count) || !parseNumber(argv[3], &iterations)) {
-        fprintf(stderr, "Usage: %s <poll|epoll> <count> <iterations>\n", argv[0]);
-        return EXIT_FAILURE;
+    puts("mode,count,iterations,total_ns,ns_per_iteration");
+    for (size_t i = 0; i < countSize; ++i) {
+        for (int repeat = 0; repeat < REPEATS; ++repeat) {
+            bool firstEpoll = repeat % 2 != 0;
+            errorCode_t result = runBenchmark(firstEpoll, counts[i]);
+            if (result != errSUCCESS) {
+                return result;
+            }
+            result = runBenchmark(!firstEpoll, counts[i]);
+            if (result != errSUCCESS) {
+                return result;
+            }
+        }
     }
-
-    return runBenchmark(strcmp(argv[1], "epoll") == 0, (size_t)count, iterations);
+    return errSUCCESS;
 }
