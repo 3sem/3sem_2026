@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="500" viewBox="0 0 820 500" font-family="sans-serif">
+<rect width="100%" height="100%" fill="#fff"/>
+<text x="410.0" y="30" text-anchor="middle" font-size="18">Ускорение T(1) / T(n)</text>
+<line x1="80" y1="430.0" x2="790" y2="430.0" stroke="#e5e5e5"/>
+<text x="72" y="434.0" text-anchor="end" font-size="12">0</text>
+<line x1="80" y1="386.9" x2="790" y2="386.9" stroke="#e5e5e5"/>
+<text x="72" y="390.9" text-anchor="end" font-size="12">3</text>
+<line x1="80" y1="343.8" x2="790" y2="343.8" stroke="#e5e5e5"/>
+<text x="72" y="347.8" text-anchor="end" font-size="12">6</text>
+<line x1="80" y1="300.6" x2="790" y2="300.6" stroke="#e5e5e5"/>
+<text x="72" y="304.6" text-anchor="end" font-size="12">9</text>
+<line x1="80" y1="257.5" x2="790" y2="257.5" stroke="#e5e5e5"/>
+<text x="72" y="261.5" text-anchor="end" font-size="12">12</text>
+<line x1="80" y1="214.4" x2="790" y2="214.4" stroke="#e5e5e5"/>
+<text x="72" y="218.4" text-anchor="end" font-size="12">15</text>
+<line x1="80" y1="171.3" x2="790" y2="171.3" stroke="#e5e5e5"/>
+<text x="72" y="175.3" text-anchor="end" font-size="12">18</text>
+<line x1="80" y1="128.2" x2="790" y2="128.2" stroke="#e5e5e5"/>
+<text x="72" y="132.2" text-anchor="end" font-size="12">21</text>
+<line x1="80" y1="85.0" x2="790" y2="85.0" stroke="#e5e5e5"/>
+<text x="72" y="89.0" text-anchor="end" font-size="12">24</text>
+<line x1="80.0" y1="60" x2="80.0" y2="430" stroke="#f0f0f0"/>
+<text x="80.0" y="448" text-anchor="middle" font-size="11">1</text>
+<line x1="127.3" y1="60" x2="127.3" y2="430" stroke="#f0f0f0"/>
+<text x="127.3" y="448" text-anchor="middle" font-size="11">2</text>
+<line x1="174.7" y1="60" x2="174.7" y2="430" stroke="#f0f0f0"/>
+<text x="174.7" y="448" text-anchor="middle" font-size="11">4</text>
+<line x1="222.0" y1="60" x2="222.0" y2="430" stroke="#f0f0f0"/>
+<text x="222.0" y="448" text-anchor="middle" font-size="11">8</text>
+<line x1="269.3" y1="60" x2="269.3" y2="430" stroke="#f0f0f0"/>
+<text x="269.3" y="448" text-anchor="middle" font-size="11">16</text>
+<line x1="316.7" y1="60" x2="316.7" y2="430" stroke="#f0f0f0"/>
+<text x="316.7" y="448" text-anchor="middle" font-size="11">32</text>
+<line x1="364.0" y1="60" x2="364.0" y2="430" stroke="#f0f0f0"/>
+<text x="364.0" y="448" text-anchor="middle" font-size="11">64</text>
+<line x1="411.3" y1="60" x2="411.3" y2="430" stroke="#f0f0f0"/>
+<text x="411.3" y="448" text-anchor="middle" font-size="11">128</text>
+<line x1="458.7" y1="60" x2="458.7" y2="430" stroke="#f0f0f0"/>
+<text x="458.7" y="448" text-anchor="middle" font-size="11">256</text>
+<line x1="506.0" y1="60" x2="506.0" y2="430" stroke="#f0f0f0"/>
+<text x="506.0" y="448" text-anchor="middle" font-size="11">512</text>
+<line x1="553.3" y1="60" x2="553.3" y2="430" stroke="#f0f0f0"/>
+<text x="553.3" y="448" text-anchor="middle" font-size="11">1024</text>
+<line x1="600.7" y1="60" x2="600.7" y2="430" stroke="#f0f0f0"/>
+<text x="600.7" y="448" text-anchor="middle" font-size="11">2048</text>
+<line x1="648.0" y1="60" x2="648.0" y2="430" stroke="#f0f0f0"/>
+<text x="648.0" y="448" text-anchor="middle" font-size="11">4096</text>
+<line x1="695.3" y1="60" x2="695.3" y2="430" stroke="#f0f0f0"/>
+<text x="695.3" y="448" text-anchor="middle" font-size="11">8192</text>
+<line x1="742.7" y1="60" x2="742.7" y2="430" stroke="#f0f0f0"/>
+<text x="742.7" y="448" text-anchor="middle" font-size="11">16384</text>
+<line x1="790.0" y1="60" x2="790.0" y2="430" stroke="#f0f0f0"/>
+<text x="790.0" y="448" text-anchor="middle" font-size="11">32768</text>
+<line x1="269.3" y1="60" x2="269.3" y2="430" stroke="#888" stroke-dasharray="5,4"/>
+<text x="273.3" y="74" font-size="11" fill="#555">16 физ. ядер</text>
+<rect x="80" y="60" width="710" height="370" fill="none" stroke="#333"/>
+<text x="435.0" y="480" text-anchor="middle" font-size="13">число потоков n</text>
+<text transform="translate(22,245.0) rotate(-90)" text-anchor="middle" font-size="13">ускорение</text>
+<polyline points="80.0,415.6 127.3,401.3 174.7,372.6 222.0,316.0 249.7,259.1 269.3,205.3 284.6,185.3 297.0,141.4 316.7,108.3 344.4,134.2 364.0,151.3 411.3,113.6 458.7,146.0 506.0,117.0 553.3,122.9 600.7,158.5 648.0,161.9 695.3,199.5 742.7,304.6" fill="none" stroke="#d1495b" stroke-width="2"/>
+<circle cx="80.0" cy="415.6" r="3" fill="#d1495b"/>
+<circle cx="127.3" cy="401.3" r="3" fill="#d1495b"/>
+<circle cx="174.7" cy="372.6" r="3" fill="#d1495b"/>
+<circle cx="222.0" cy="316.0" r="3" fill="#d1495b"/>
+<circle cx="249.7" cy="259.1" r="3" fill="#d1495b"/>
+<circle cx="269.3" cy="205.3" r="3" fill="#d1495b"/>
+<circle cx="284.6" cy="185.3" r="3" fill="#d1495b"/>
+<circle cx="297.0" cy="141.4" r="3" fill="#d1495b"/>
+<circle cx="316.7" cy="108.3" r="3" fill="#d1495b"/>
+<circle cx="344.4" cy="134.2" r="3" fill="#d1495b"/>
+<circle cx="364.0" cy="151.3" r="3" fill="#d1495b"/>
+<circle cx="411.3" cy="113.6" r="3" fill="#d1495b"/>
+<circle cx="458.7" cy="146.0" r="3" fill="#d1495b"/>
+<circle cx="506.0" cy="117.0" r="3" fill="#d1495b"/>
+<circle cx="553.3" cy="122.9" r="3" fill="#d1495b"/>
+<circle cx="600.7" cy="158.5" r="3" fill="#d1495b"/>
+<circle cx="648.0" cy="161.9" r="3" fill="#d1495b"/>
+<circle cx="695.3" cy="199.5" r="3" fill="#d1495b"/>
+<circle cx="742.7" cy="304.6" r="3" fill="#d1495b"/>
+<line x1="600" y1="80" x2="625" y2="80" stroke="#d1495b" stroke-width="2"/>
+<text x="632" y="84" font-size="12">N = 2e8</text>
+<polyline points="80.0,415.6 127.3,401.4 174.7,372.7 222.0,316.0 249.7,259.9 269.3,237.5 284.6,192.9 297.0,154.4 316.7,172.4 344.4,147.6 364.0,157.9 411.3,136.1 458.7,151.5 506.0,190.1 553.3,241.6 600.7,319.7 648.0,373.2 695.3,403.2 742.7,416.3 790.0,423.8" fill="none" stroke="#00798c" stroke-width="2"/>
+<circle cx="80.0" cy="415.6" r="3" fill="#00798c"/>
+<circle cx="127.3" cy="401.4" r="3" fill="#00798c"/>
+<circle cx="174.7" cy="372.7" r="3" fill="#00798c"/>
+<circle cx="222.0" cy="316.0" r="3" fill="#00798c"/>
+<circle cx="249.7" cy="259.9" r="3" fill="#00798c"/>
+<circle cx="269.3" cy="237.5" r="3" fill="#00798c"/>
+<circle cx="284.6" cy="192.9" r="3" fill="#00798c"/>
+<circle cx="297.0" cy="154.4" r="3" fill="#00798c"/>
+<circle cx="316.7" cy="172.4" r="3" fill="#00798c"/>
+<circle cx="344.4" cy="147.6" r="3" fill="#00798c"/>
+<circle cx="364.0" cy="157.9" r="3" fill="#00798c"/>
+<circle cx="411.3" cy="136.1" r="3" fill="#00798c"/>
+<circle cx="458.7" cy="151.5" r="3" fill="#00798c"/>
+<circle cx="506.0" cy="190.1" r="3" fill="#00798c"/>
+<circle cx="553.3" cy="241.6" r="3" fill="#00798c"/>
+<circle cx="600.7" cy="319.7" r="3" fill="#00798c"/>
+<circle cx="648.0" cy="373.2" r="3" fill="#00798c"/>
+<circle cx="695.3" cy="403.2" r="3" fill="#00798c"/>
+<circle cx="742.7" cy="416.3" r="3" fill="#00798c"/>
+<circle cx="790.0" cy="423.8" r="3" fill="#00798c"/>
+<line x1="600" y1="100" x2="625" y2="100" stroke="#00798c" stroke-width="2"/>
+<text x="632" y="104" font-size="12">N = 2e7</text>
+</svg>

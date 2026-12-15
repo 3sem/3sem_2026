@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="500" viewBox="0 0 820 500" font-family="sans-serif">
+<rect width="100%" height="100%" fill="#fff"/>
+<text x="410.0" y="30" text-anchor="middle" font-size="18">Время расчёта от числа потоков</text>
+<line x1="80" y1="430.0" x2="790" y2="430.0" stroke="#e5e5e5"/>
+<text x="72" y="434.0" text-anchor="end" font-size="12">0.01</text>
+<line x1="80" y1="306.7" x2="790" y2="306.7" stroke="#e5e5e5"/>
+<text x="72" y="310.7" text-anchor="end" font-size="12">0.1</text>
+<line x1="80" y1="183.3" x2="790" y2="183.3" stroke="#e5e5e5"/>
+<text x="72" y="187.3" text-anchor="end" font-size="12">1</text>
+<line x1="80" y1="60.0" x2="790" y2="60.0" stroke="#e5e5e5"/>
+<text x="72" y="64.0" text-anchor="end" font-size="12">10</text>
+<line x1="80.0" y1="60" x2="80.0" y2="430" stroke="#f0f0f0"/>
+<text x="80.0" y="448" text-anchor="middle" font-size="11">1</text>
+<line x1="127.3" y1="60" x2="127.3" y2="430" stroke="#f0f0f0"/>
+<text x="127.3" y="448" text-anchor="middle" font-size="11">2</text>
+<line x1="174.7" y1="60" x2="174.7" y2="430" stroke="#f0f0f0"/>
+<text x="174.7" y="448" text-anchor="middle" font-size="11">4</text>
+<line x1="222.0" y1="60" x2="222.0" y2="430" stroke="#f0f0f0"/>
+<text x="222.0" y="448" text-anchor="middle" font-size="11">8</text>
+<line x1="269.3" y1="60" x2="269.3" y2="430" stroke="#f0f0f0"/>
+<text x="269.3" y="448" text-anchor="middle" font-size="11">16</text>
+<line x1="316.7" y1="60" x2="316.7" y2="430" stroke="#f0f0f0"/>
+<text x="316.7" y="448" text-anchor="middle" font-size="11">32</text>
+<line x1="364.0" y1="60" x2="364.0" y2="430" stroke="#f0f0f0"/>
+<text x="364.0" y="448" text-anchor="middle" font-size="11">64</text>
+<line x1="411.3" y1="60" x2="411.3" y2="430" stroke="#f0f0f0"/>
+<text x="411.3" y="448" text-anchor="middle" font-size="11">128</text>
+<line x1="458.7" y1="60" x2="458.7" y2="430" stroke="#f0f0f0"/>
+<text x="458.7" y="448" text-anchor="middle" font-size="11">256</text>
+<line x1="506.0" y1="60" x2="506.0" y2="430" stroke="#f0f0f0"/>
+<text x="506.0" y="448" text-anchor="middle" font-size="11">512</text>
+<line x1="553.3" y1="60" x2="553.3" y2="430" stroke="#f0f0f0"/>
+<text x="553.3" y="448" text-anchor="middle" font-size="11">1024</text>
+<line x1="600.7" y1="60" x2="600.7" y2="430" stroke="#f0f0f0"/>
+<text x="600.7" y="448" text-anchor="middle" font-size="11">2048</text>
+<line x1="648.0" y1="60" x2="648.0" y2="430" stroke="#f0f0f0"/>
+<text x="648.0" y="448" text-anchor="middle" font-size="11">4096</text>
+<line x1="695.3" y1="60" x2="695.3" y2="430" stroke="#f0f0f0"/>
+<text x="695.3" y="448" text-anchor="middle" font-size="11">8192</text>
+<line x1="742.7" y1="60" x2="742.7" y2="430" stroke="#f0f0f0"/>
+<text x="742.7" y="448" text-anchor="middle" font-size="11">16384</text>
+<line x1="790.0" y1="60" x2="790.0" y2="430" stroke="#f0f0f0"/>
+<text x="790.0" y="448" text-anchor="middle" font-size="11">32768</text>
+<line x1="269.3" y1="60" x2="269.3" y2="430" stroke="#888" stroke-dasharray="5,4"/>
+<text x="273.3" y="74" font-size="11" fill="#555">16 физ. ядер</text>
+<rect x="80" y="60" width="710" height="370" fill="none" stroke="#333"/>
+<text x="435.0" y="480" text-anchor="middle" font-size="13">число потоков n</text>
+<text transform="translate(22,245.0) rotate(-90)" text-anchor="middle" font-size="13">время, с</text>
+<polyline points="80.0,81.1 127.3,118.2 174.7,155.3 222.0,192.0 249.7,213.7 269.3,228.4 284.6,232.9 297.0,241.8 316.7,247.6 344.4,243.1 364.0,239.9 411.3,246.7 458.7,240.9 506.0,246.1 553.3,245.1 600.7,238.5 648.0,237.8 695.3,229.7 742.7,197.1" fill="none" stroke="#d1495b" stroke-width="2"/>
+<circle cx="80.0" cy="81.1" r="3" fill="#d1495b"/>
+<circle cx="127.3" cy="118.2" r="3" fill="#d1495b"/>
+<circle cx="174.7" cy="155.3" r="3" fill="#d1495b"/>
+<circle cx="222.0" cy="192.0" r="3" fill="#d1495b"/>
+<circle cx="249.7" cy="213.7" r="3" fill="#d1495b"/>
+<circle cx="269.3" cy="228.4" r="3" fill="#d1495b"/>
+<circle cx="284.6" cy="232.9" r="3" fill="#d1495b"/>
+<circle cx="297.0" cy="241.8" r="3" fill="#d1495b"/>
+<circle cx="316.7" cy="247.6" r="3" fill="#d1495b"/>
+<circle cx="344.4" cy="243.1" r="3" fill="#d1495b"/>
+<circle cx="364.0" cy="239.9" r="3" fill="#d1495b"/>
+<circle cx="411.3" cy="246.7" r="3" fill="#d1495b"/>
+<circle cx="458.7" cy="240.9" r="3" fill="#d1495b"/>
+<circle cx="506.0" cy="246.1" r="3" fill="#d1495b"/>
+<circle cx="553.3" cy="245.1" r="3" fill="#d1495b"/>
+<circle cx="600.7" cy="238.5" r="3" fill="#d1495b"/>
+<circle cx="648.0" cy="237.8" r="3" fill="#d1495b"/>
+<circle cx="695.3" cy="229.7" r="3" fill="#d1495b"/>
+<circle cx="742.7" cy="197.1" r="3" fill="#d1495b"/>
+<line x1="600" y1="80" x2="625" y2="80" stroke="#d1495b" stroke-width="2"/>
+<text x="632" y="84" font-size="12">N = 2e8</text>
+<polyline points="80.0,204.4 127.3,241.3 174.7,278.4 222.0,315.3 249.7,336.8 269.3,343.4 284.6,354.5 297.0,362.6 316.7,359.0 344.4,363.9 364.0,361.9 411.3,366.0 458.7,363.2 506.0,355.2 553.3,342.2 600.7,313.6 648.0,278.0 695.3,237.8 742.7,202.0 790.0,159.5" fill="none" stroke="#00798c" stroke-width="2"/>
+<circle cx="80.0" cy="204.4" r="3" fill="#00798c"/>
+<circle cx="127.3" cy="241.3" r="3" fill="#00798c"/>
+<circle cx="174.7" cy="278.4" r="3" fill="#00798c"/>
+<circle cx="222.0" cy="315.3" r="3" fill="#00798c"/>
+<circle cx="249.7" cy="336.8" r="3" fill="#00798c"/>
+<circle cx="269.3" cy="343.4" r="3" fill="#00798c"/>
+<circle cx="284.6" cy="354.5" r="3" fill="#00798c"/>
+<circle cx="297.0" cy="362.6" r="3" fill="#00798c"/>
+<circle cx="316.7" cy="359.0" r="3" fill="#00798c"/>
+<circle cx="344.4" cy="363.9" r="3" fill="#00798c"/>
+<circle cx="364.0" cy="361.9" r="3" fill="#00798c"/>
+<circle cx="411.3" cy="366.0" r="3" fill="#00798c"/>
+<circle cx="458.7" cy="363.2" r="3" fill="#00798c"/>
+<circle cx="506.0" cy="355.2" r="3" fill="#00798c"/>
+<circle cx="553.3" cy="342.2" r="3" fill="#00798c"/>
+<circle cx="600.7" cy="313.6" r="3" fill="#00798c"/>
+<circle cx="648.0" cy="278.0" r="3" fill="#00798c"/>
+<circle cx="695.3" cy="237.8" r="3" fill="#00798c"/>
+<circle cx="742.7" cy="202.0" r="3" fill="#00798c"/>
+<circle cx="790.0" cy="159.5" r="3" fill="#00798c"/>
+<line x1="600" y1="100" x2="625" y2="100" stroke="#00798c" stroke-width="2"/>
+<text x="632" y="104" font-size="12">N = 2e7</text>
+</svg>
