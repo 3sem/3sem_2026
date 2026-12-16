@@ -1,39 +1,35 @@
 #ifndef SERVER_H
 #define SERVER_H
 
-#include <signal.h>
+#include "common.h"
 #include "thread_pool.h"
 
-// Структура для хранения информации о клиенте
 typedef struct {
-    int     client_id;
+    //Файловый дескриптор» (fd). Это обычное целое число (int), номерок в гардеробе.
+    //открытые файловые дескрипторы его труб
     int     tx_fd;
     int     rx_fd;
-    char    tx_path[256];
-    char    rx_path[256];
-    int     is_active;
-} ClientInfo;
+    int     is_active; /*Чтобы сервер понимал, какие ячейки массива сейчас заняты живыми клиентами, 
+    а какие свободны, в каждой ячейке есть флажок is_active:
+    0 — место свободно. Когда клиент отключается (DISCONNECT), сервер очищает его ячейку и снова ставит is_active = 0*/
+    int     active_tasks;      // Сколько потоков сейчас шлют файлы этому клиенту
+    int     disconnect_pending;// Флаг, что клиент попросил отключиться «клиент уже ушёл, надо закрыть слот, как только последний поток дошлёт ему файл»
+    pthread_mutex_t rx_mutex; //личный замок клиента, чтобы два потока не перемешали байты двух разных файлов, если клиент заказал два файла подряд.
 
-// Структура задачи для передачи в пул потоков
+} ClientInfo; //карточка одного подключённого клиента в массиве clients[64]
+
 typedef struct {
-    int     client_fd;
-    char    filename[256];
-} FileTask;
+    int     client_idx;
+    char    filename[MAX_FILENAME_LEN];
+} FileTask; //аргумент, который передаётся в пул потоков
 
-// Глобальные переменные (объявлены в main_server.c)
-extern ClientInfo clients[];
-extern volatile sig_atomic_t server_running;
-extern int epoll_fd;
+extern ClientInfo clients[]; //сам массив карточек
 extern ThreadPool *global_pool;
 
-// Прототипы функций сервера
-void setup_server_signals(void);
-void server_signal_handler(int sig);
-int find_free_client_slot(void);
-void close_client_connection(int client_id);
-void* send_file_to_client(void *arg);
-void process_client_command(int client_id, const char *command);
+void close_client_connection(int idx);
+void send_file_to_client(void *arg);
+void process_client_command(int idx, const char *command);
 int register_new_client(const char *tx_path, const char *rx_path);
-void process_registration_commands(int server_fifo_fd);
+void process_registration_commands(int server_fifo_fd, fd_set *master_fds, int *max_fd);
 
 #endif // SERVER_H

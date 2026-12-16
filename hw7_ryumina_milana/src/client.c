@@ -1,237 +1,114 @@
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <unistd.h>
-#include <fcntl.h>
-#include <signal.h>
-#include <sys/stat.h>
-#include <sys/epoll.h>
-#include <errno.h>
-
-#include "common.h"
 #include "client.h"
-#include "logger.h"
-#include "fifo_utils.h"
 
-volatile sig_atomic_t should_exit = 0;
-
-void signal_handler(int sig) {
-    ILOG("shutdown: %d", sig);
-    should_exit = 1;
+//Вспомогательные функции создания труб
+void create_dir_for_fifo(const char *fifo_path) {
+    char path_copy[256];
+    snprintf(path_copy, sizeof(path_copy), "%s", fifo_path); //Копирует путь "tmp/client_23855/tx" во временную строку path_copy.
+    char *slash = strrchr(path_copy, '/'); //находит последний символ / в строке (перед tx).
+    if (slash) {
+        *slash = '\0'; //Заменяет этот / на конец строки '\0' — получается просто "tmp/client_23855".
+        mkdir(path_copy, 0755); //создаёт личную папку клиента (0755 означает права доступа:
+        //владелец может всё, остальные могут читать и заходить
+    }
 }
 
-void setup_signals() {
-    signal(SIGINT, signal_handler);
-    signal(SIGTERM, signal_handler);
-    signal(SIGPIPE, SIG_IGN);
+int create_fifo(const char *path) {
+    create_dir_for_fifo(path);
+    if (mkfifo(path, 0666) == -1 && errno != EEXIST) {
+        perror("mkfifo");
+        return -1;
+    }
+    return 0;
 }
+//------------------------------
+
 
 int register_client(Client *client) {
-    int preopen_fd = open(client->tx_fifo, O_RDONLY | O_NONBLOCK);
-    if (preopen_fd == -1) {
-        ELOG("failed to pre-open client TX FIFO %s: %s",
-             client->tx_fifo, strerror(errno));
+    //Создаём две свои личные трубы
+    if (create_fifo(client->tx_fifo) != 0) return -1;
+    if (create_fifo(client->rx_fifo) != 0) return -1;
+
+    //reg_fd — это файловый дескриптор («номерок») общей приёмной трубы сервера (tmp/server), через которую проходит регистрация.
+    int reg_fd = open(SERVER_FIFO_PATH, O_WRONLY); //Клиент открывает общую трубу сервера только на запись (O_WRONLY
+    if (reg_fd == -1) return -1;
+
+    char msg[1024];
+    snprintf(msg, sizeof(msg), "%s %s %s\n", CMD_REGISTER, client->tx_fifo, client->rx_fifo); //бросает туда визитку "REGISTER tmp/client_23855/tx tmp/client_23855/rx\n"
+    if (write(reg_fd, msg, strlen(msg)) < 0) {
+        close(reg_fd);
+        return -1;
+    }
+    close(reg_fd);
+
+
+    client->rx_fd = open(client->rx_fifo, O_RDONLY);  // Открываем RX для чтения (ждём ACK от сервера)
+    if (client->rx_fd == -1) return -1;
+
+    char ack[4] = {0};
+    ssize_t n = read(client->rx_fd, ack, 3);
+    if (n != 3 || strncmp(ack, RESP_ACK, 3) != 0) { // видим аск
+        close(client->rx_fd);
         return -1;
     }
 
-    int server_fifo_fd = open(SERVER_FIFO_PATH, O_WRONLY | O_NONBLOCK);
-    if (server_fifo_fd == -1) {
-        ELOG("failed to open server fifo fd: %s", strerror(errno));
+   
+    client->tx_fd = open(client->tx_fifo, O_WRONLY);  // Открываем TX для отправки команд GET
+    if (client->tx_fd == -1) {
+        close(client->rx_fd);
         return -1;
     }
-
-    char cmd_register[512] = "";
-    int ret = snprintf(cmd_register, sizeof(cmd_register), "%s %s %s\n", CMD_REGISTER, client->tx_fifo, client->rx_fifo);
-    if (ret < 0 || ret >= (int)sizeof(cmd_register)) {
-        ELOG("Failed to format register command: buffer too small");
-        close(server_fifo_fd);
-        return -1;
-    }
-
-    ILOG("Send command for register on server: %s", cmd_register);
-    ssize_t written = write(server_fifo_fd, cmd_register, strlen(cmd_register));
-    if (written <= 0) {
-        ELOG("failed to send command");
-        close(server_fifo_fd);
-        return -1;
-    }
-
-    close(server_fifo_fd);
-
-    // ----------------------------------------------------------------------------------------------
-
-
-    int temp_tx_fd = open(client->tx_fifo, O_RDONLY | O_NONBLOCK);
-    if (temp_tx_fd == -1) {
-        ELOG("failed to open tx fifo fd: %s", strerror(errno));
-        return -1;
-    }
-
-    struct epoll_event ev, events[1] = {0};
-
-    int epoll_fd = epoll_create1(0);
-    if (epoll_fd == -1) {
-        ELOG("failed epol create");
-        close(temp_tx_fd);
-        return -1;
-    }
-
-    ev.events = EPOLLIN;
-    ev.data.fd = temp_tx_fd;
-
-    if (epoll_ctl(epoll_fd, EPOLL_CTL_ADD, temp_tx_fd, &ev) == -1) {
-        ELOG("failed to epoll_ctl");
-        close(temp_tx_fd);
-        close(epoll_fd);
-        return -1;
-    }
-
-    int ready = epoll_wait(epoll_fd, events, 1, 5000);
-    if (ready == -1) {
-        ELOG("epoll_wait failed: %s", strerror(errno));
-        close(temp_tx_fd);
-        close(epoll_fd);
-        return -1;
-    } else if (ready == 0) {
-        ELOG("Registration timeout: server did not respond");
-        close(temp_tx_fd);
-        close(epoll_fd);
-        return -1;
-    }
-
-    char ack_buffer[32] = "";
-    ssize_t n = read(temp_tx_fd, ack_buffer, sizeof(ack_buffer) - 1);
-    if (n <= 0) {
-        ELOG("failed to read ack");
-        close(temp_tx_fd);
-        close(epoll_fd);
-        return -1;
-    }
-
-    ack_buffer[n] = '\0';
-
-    if (strncmp(ack_buffer, RESP_ACK, strlen(RESP_ACK)) != 0) {
-        ELOG("incorrectly ack: %s\n", ack_buffer);
-        close(temp_tx_fd);
-        close(epoll_fd);
-        return -1;
-    }
-
-    close(temp_tx_fd);
-    close(epoll_fd);
     return 0;
 }
 
-int send_get_command(Client *client, const char *filename) {
-    if (!client || !filename) {
-        ELOG("Invalid arguments for send_get_command");
-        return -1;
-    }
 
-    char command[512] = "";
-    int ret = snprintf(command, sizeof(command), "%s %s\n", CMD_GET, filename);
-    if (ret < 0 || ret >= (int)sizeof(command)) {
-        ELOG("Failed to format GET command: buffer too small");
-        return -1;
-    }
-
-    ssize_t written = write(client->rx_fd, command, strlen(command));
-    if (written <= 0) {
-        ELOG("Failed to send GET command: %s", strerror(errno));
-        return -1;
-    }
-
-    ILOG("Sent GET command for file: %s", filename);
-    return 0;
+int send_get_command(Client *client, const char *filename) { //Запрос файла
+    char cmd[512]; 
+    snprintf(cmd, sizeof(cmd), "%s %s\n", CMD_GET, filename); //Склеивает строку "GET test_run/f1.txt\n"
+    return (write(client->tx_fd, cmd, strlen(cmd)) < 0) ? -1 : 0; // и отправляет её в трубу tx_fd, за которой на сервере следит select()
 }
 
-int receive_file(Client *client) {
-    if (!client) {
-        ELOG("Invalid client argument");
+
+//Приём и сохранение файла. 
+//Здесь клиент получает от сервера посылку из двух частей: сначала размер, потом содержимое.
+    int64_t file_size = 0;
+int receive_file(Client *client, const char *orig_filename) {  
+    if (read(client->rx_fd, &file_size, sizeof(file_size)) != sizeof(file_size)) return -1; //Читаем размер файла (знаем, что он ровно 8 байт, тк int64_t занимает ровно 8 байт)
+    //1. Слева от != стоит результат работы функции read(...) — она возвращает сколько байт реально удалось прочитать из трубы.
+    //2. Справа от != стоит sizeof(file_size) — то есть число 8 (сколько байт мы хотели прочитать, 
+    //так как переменная file_size имеет тип int64_t и занимает 8 байт).
+
+    if (file_size < 0) { //Проверяем, нашёлся ли файл на сервере
+        printf("[%d] File '%s' not found on server.\n", client->pid, orig_filename);
         return -1;
     }
 
-    char buffer[BUFFER_SIZE] = "";
-    char size_header[64] = "";
-    size_t cur_pos = 0;
 
-    ILOG("Reading file size header");
+    //Формируем красивое имя для сохранения на диск---------------------
+    const char *base = strrchr(orig_filename, '/'); //Если запрашивали "test_run/f1.txt",
+    // strrchr находит /, и base становится указателем на "f1.txt" (без папки test_run/).
+    //те отрезают чужую папку от имени файла, чтобы сохранить его прямо в текущую папку клиента:
+    base = base ? base + 1 : orig_filename;
 
-    while (cur_pos < sizeof(size_header) - 1) {
-        ssize_t n = read(client->tx_fd, size_header + cur_pos, 1);
-        if (n <= 0) {
-            if (n == 0) {
-                ELOG("Unexpected EOF while reading size header");
-            } else if (errno == EINTR) {
-                // Interrupted by signal, retry
-                continue;
-            } else {
-                ELOG("Failed to read size header: %s", strerror(errno));
-            }
+    char out_name[512];
+    //К имени добавляется PID клиента (downloaded_23855_f1.txt), чтобы 20 параллельных клиентов не перезаписывали файлы друг друга.
+    snprintf(out_name, sizeof(out_name), "downloaded_%d_%s", client->pid, base);
+    int out_fd = open(out_name, O_WRONLY | O_CREAT | O_TRUNC, 0666); //дфайловый дескриптор нового обычного файла
+    //на диске, в который клиент сохраняет скачанный с сервера файл.
+    //flags O_WRONLY | O_CREAT | O_TRUNC означают: «открыть на запись, создать если файла нет, очистить до нуля если такой файл уже был».
 
-            if (n == 0 || (n < 0 && errno != EINTR)) {
-                return -1;
-            }
-        }
+    if (out_fd == -1) return -1;//------------------------------------------
 
-        if (size_header[cur_pos] == '\n') {
-            size_header[cur_pos] = '\0';
-            break;
-        }
+    char buf[BUFFER_SIZE];
+    int64_t received = 0;
+    while (received < file_size) { //Перекачиваем байты из трубы в файл порциями по 4 КБ
+        size_t to_read = (file_size - received > BUFFER_SIZE) ? BUFFER_SIZE : (file_size - received);
+        ssize_t r = read(client->rx_fd, buf, to_read); //просим у read не больше file_size - received байт — ровно столько, сколько осталось до конца текущего файла.
+        if (r <= 0) break;
+        if (write(out_fd, buf, r) < 0) break;
+        received += r;
+    } // Когда received доходит до file_size, цикл завершается, выходной файл закрывается (close(out_fd)), и клиент готов запрашивать следующий файл.
 
-        cur_pos++;
-    }
-
-    if (cur_pos >= sizeof(size_header) - 1) {
-        ELOG("Size header too long or missing newline");
-        return -1;
-    }
-
-    size_t file_size = 0;
-    if (sscanf(size_header, "SIZE:%zu", &file_size) != 1) {
-        ELOG("Invalid size header format: '%s', expected: SIZE:<size>", size_header);
-        return -1;
-    }
-
-    ILOG("File size: %zu bytes", file_size);
-    printf("Size of file: %zu\n", file_size);
-
-    size_t total_received = 0;
-
-    while (total_received < (size_t)file_size) {
-        size_t to_read = sizeof(buffer);
-        size_t remaining = file_size - total_received;
-        if (to_read > remaining) {
-            to_read = remaining;
-        }
-
-        ssize_t n = read(client->tx_fd, buffer, to_read);
-        if (n <= 0) {
-            if (n == 0) {
-                ELOG("Unexpected EOF while reading file");
-            } else if (errno == EINTR) {
-                // Interrupted by signal, retry
-                continue;
-            } else {
-                ELOG("Failed to read from server: %s", strerror(errno));
-            }
-
-            if (n == 0 || (n < 0 && errno != EINTR)) {
-                return -1;
-            }
-        }
-
-        total_received += (size_t)n;
-
-        if (file_size > 0) {
-            double percent = ((double)total_received / (double)file_size) * 100.0;
-            printf("GET: %zu/%zu байт (%.1f%%) ", total_received, file_size, percent);
-        } else {
-            printf("GET: %zu байт ", total_received);
-        }
-
-        fflush(stdout);
-    }
-
+    close(out_fd);
+    printf("[%d] Saved %s (%ld bytes)\n", client->pid, out_name, received);
     return 0;
 }
