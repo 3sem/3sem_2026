@@ -10,7 +10,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#define LINE_SIZE 1024
+#define LINE_SIZE 4096
 
 static volatile sig_atomic_t stop_requested = 0;
 
@@ -29,12 +29,13 @@ static long long NowMs(void)
 
 int GetProcessDir(int pid, char* out)
 {
-    char link[64];
-    snprintf(link, sizeof(link), "/proc/%d/cwd", pid);
-    ssize_t n = readlink(link, out, PATH_MAX - 1);
-    if (n < 0)
+    char link_path[64];
+    snprintf(link_path, sizeof(link_path), "/proc/%d/cwd", pid);
+    ssize_t bytes_read = readlink(link_path, out, PATH_MAX - 1);
+    if (bytes_read < 0) {
         return -1;
-    out[n] = '\0';
+    }
+    out[bytes_read] = '\0';
     return 0;
 }
 
@@ -66,38 +67,45 @@ static void PrintHelp(FILE* out)
 
 static void ExecCommand(Monitor* m, const char* line, FILE* out)
 {
-    char cmd[64] = {0}, arg_str[1024] = {0};
+    char cmd[64] = {0};
+    char arg_str[1024] = {0};
     int arg = 0;
-    int n = sscanf(line, "%63s %d %1023s", cmd, &arg, arg_str);
-    if (n <= 0)
+    int parsed = sscanf(line, "%63s %d %1023s", cmd, &arg, arg_str);
+    if (parsed <= 0) {
         return;
+    }
 
-    if (!strcmp(cmd, "help")) {
+    if (strcmp(cmd, "help") == 0) {
         PrintHelp(out);
-    } else if (!strcmp(cmd, "status")) {
+    } else if (strcmp(cmd, "status") == 0) {
         fprintf(out, "pid %d, dir %s\nperiod %d ms, samples %d\nbackup %s\n", m->pid,
                 m->backup.watch_dir, m->period_ms, m->backup.sample, m->backup.store_dir);
-    } else if (!strcmp(cmd, "diff")) {
+    } else if (strcmp(cmd, "diff") == 0) {
         BackupPrint(&m->backup, m->backup.sample, m->backup.sample, out);
-    } else if (!strcmp(cmd, "back") && n >= 2 && arg > 0) {
+    } else if (strcmp(cmd, "back") == 0 && parsed >= 2 && arg > 0) {
         BackupPrint(&m->backup, m->backup.sample - arg + 1, m->backup.sample, out);
-    } else if (!strcmp(cmd, "list")) {
+    } else if (strcmp(cmd, "list") == 0) {
         BackupList(&m->backup, out);
-    } else if (!strcmp(cmd, "period") && n >= 2 && arg >= 10) {
+    } else if (strcmp(cmd, "period") == 0 && parsed >= 2 && arg >= 10) {
         m->period_ms = arg;
         fprintf(out, "period set to %d ms\n", arg);
-    } else if (!strcmp(cmd, "pid") && n >= 2) {
+    } else if (strcmp(cmd, "pid") == 0 && parsed >= 2) {
         char dir[PATH_MAX];
-        if (GetProcessDir(arg, dir) < 0)
+        if (GetProcessDir(arg, dir) < 0) {
             fprintf(out, "cannot read /proc/%d/cwd\n", arg);
-        else if (MonitorStart(m, arg, dir) == 0)
+        } else if (MonitorStart(m, arg, dir) == 0) {
             fprintf(out, "now watching %s (pid %d)\n", dir, arg);
-    } else if (!strcmp(cmd, "restore") && n == 3) {
-        if (BackupRestore(&m->backup, arg, arg_str) < 0)
+        }
+    } else if (strcmp(cmd, "restore") == 0 && parsed == 3) {
+        int restore_status = BackupRestore(&m->backup, arg, arg_str);
+        if (restore_status == -1) {
             fprintf(out, "no sample %d\n", arg);
-        else
+        } else if (restore_status < 0) {
+            fprintf(out, "cannot prepare restore dir %s\n", arg_str);
+        } else {
             fprintf(out, "restored sample %d into %s\n", arg, arg_str);
-    } else if (!strcmp(cmd, "stop")) {
+        }
+    } else if (strcmp(cmd, "stop") == 0) {
         m->running = 0;
         fprintf(out, "stopping\n");
     } else {
@@ -107,11 +115,11 @@ static void ExecCommand(Monitor* m, const char* line, FILE* out)
 
 static FILE* OpenReply(Monitor* m)
 {
-    for (int i = 0; i < 50; i++) {
-        int fd = open(m->reply_fifo, O_WRONLY | O_NONBLOCK);
-        if (fd >= 0) {
-            fcntl(fd, F_SETFL, 0);
-            return fdopen(fd, "w");
+    for (int attempt = 0; attempt < 50; attempt++) {
+        int reply_fd = open(m->reply_fifo, O_WRONLY | O_NONBLOCK);
+        if (reply_fd >= 0) {
+            fcntl(reply_fd, F_SETFL, 0);
+            return fdopen(reply_fd, "w");
         }
         usleep(20000);
     }
@@ -120,30 +128,39 @@ static FILE* OpenReply(Monitor* m)
 
 static void ReadCommands(Monitor* m, int fd, char* buf, size_t* len, int from_fifo)
 {
-    ssize_t n = read(fd, buf + *len, LINE_SIZE - 1 - *len);
-    if (n <= 0) {
-        if (n == 0 && !from_fifo)
+    ssize_t bytes_read = read(fd, buf + *len, LINE_SIZE - 1 - *len);
+    if (bytes_read <= 0) {
+        if (bytes_read == 0 && !from_fifo) {
             m->running = 0;
+        }
         return;
     }
-    *len += n;
+    *len += (size_t)bytes_read;
 
     char* start = buf;
-    char* nl;
-    while ((nl = memchr(start, '\n', buf + *len - start))) {
-        *nl = '\0';
-        FILE* out = from_fifo ? OpenReply(m) : stdout;
-        ExecCommand(m, start, out ? out : stdout);
-        if (out && out != stdout)
+    char* newline = NULL;
+    while ((newline = memchr(start, '\n', (size_t)(buf + *len - start))) != NULL) {
+        *newline = '\0';
+        FILE* out = stdout;
+        if (from_fifo) {
+            FILE* reply_stream = OpenReply(m);
+            if (reply_stream != NULL) {
+                out = reply_stream;
+            }
+        }
+        ExecCommand(m, start, out);
+        if (out != stdout) {
             fclose(out);
+        }
         fflush(stdout);
-        start = nl + 1;
+        start = newline + 1;
     }
 
-    *len = buf + *len - start;
+    *len = (size_t)(buf + *len - start);
     memmove(buf, start, *len);
-    if (*len == LINE_SIZE - 1)
+    if (*len == LINE_SIZE - 1) {
         *len = 0;
+    }
 }
 
 void MonitorRun(Monitor* m)
@@ -159,34 +176,46 @@ void MonitorRun(Monitor* m)
     snprintf(m->reply_fifo, sizeof(m->reply_fifo), "%s/reply.fifo", m->data_dir);
     mkfifo(m->control_fifo, 0600);
     mkfifo(m->reply_fifo, 0600);
-    int ctl = open(m->control_fifo, O_RDWR | O_NONBLOCK);
-    if (ctl < 0) {
+    int ctl_fd = open(m->control_fifo, O_RDWR | O_NONBLOCK);
+    if (ctl_fd < 0) {
         perror("open control fifo");
         return;
     }
 
-    char fifo_buf[LINE_SIZE], stdin_buf[LINE_SIZE];
-    size_t fifo_len = 0, stdin_len = 0;
+    char fifo_buf[LINE_SIZE];
+    char stdin_buf[LINE_SIZE];
+    size_t fifo_len = 0;
+    size_t stdin_len = 0;
     long long next_sample = NowMs() + m->period_ms;
     m->running = 1;
 
-    if (m->interactive)
+    if (m->interactive) {
         PrintHelp(stdout);
+    }
 
     while (m->running && !stop_requested) {
-        struct pollfd fds[2] = {{ctl, POLLIN, 0}, {STDIN_FILENO, POLLIN, 0}};
+        struct pollfd fds[2] = {{ctl_fd, POLLIN, 0}, {STDIN_FILENO, POLLIN, 0}};
         int timeout = (int)(next_sample - NowMs());
-        if (timeout < 0)
+        if (timeout < 0) {
             timeout = 0;
+        }
 
-        int ret = poll(fds, m->interactive ? 2 : 1, timeout);
-        if (ret < 0 && errno != EINTR)
+        nfds_t nfds = 1;
+        if (m->interactive) {
+            nfds = 2;
+        }
+
+        int ret = poll(fds, nfds, timeout);
+        if (ret < 0 && errno != EINTR) {
             break;
+        }
 
-        if (ret > 0 && (fds[0].revents & POLLIN))
-            ReadCommands(m, ctl, fifo_buf, &fifo_len, 1);
-        if (ret > 0 && m->interactive && (fds[1].revents & (POLLIN | POLLHUP)))
+        if (ret > 0 && (fds[0].revents & POLLIN)) {
+            ReadCommands(m, ctl_fd, fifo_buf, &fifo_len, 1);
+        }
+        if (ret > 0 && m->interactive && (fds[1].revents & (POLLIN | POLLHUP))) {
             ReadCommands(m, STDIN_FILENO, stdin_buf, &stdin_len, 0);
+        }
 
         if (NowMs() >= next_sample) {
             int changed = BackupSample(&m->backup);
@@ -198,7 +227,7 @@ void MonitorRun(Monitor* m)
         }
     }
 
-    close(ctl);
+    close(ctl_fd);
 }
 
 void MonitorStop(Monitor* m)
@@ -215,41 +244,65 @@ static void OnAlarm(int sig)
 
 int SendCommand(const char* data_dir, const char* command)
 {
-    char ctl_path[PATH_MAX], reply_path[PATH_MAX];
+    char ctl_path[PATH_MAX];
+    char reply_path[PATH_MAX];
     snprintf(ctl_path, sizeof(ctl_path), "%s/control.fifo", data_dir);
     snprintf(reply_path, sizeof(reply_path), "%s/reply.fifo", data_dir);
 
-    int ctl = open(ctl_path, O_WRONLY | O_NONBLOCK);
-    if (ctl < 0) {
+    int ctl_fd = open(ctl_path, O_WRONLY | O_NONBLOCK);
+    if (ctl_fd < 0) {
         fprintf(stderr, "daemon is not running (no %s)\n", ctl_path);
         return 1;
     }
 
     char line[LINE_SIZE];
-    int len = snprintf(line, sizeof(line), "%s\n", command);
-    if (write(ctl, line, len) != len) {
-        perror("write");
-        close(ctl);
+    int len = 0;
+    char cmd_name[64] = {0};
+    char raw_dir[1024] = {0};
+    int sample_num = 0;
+    int parsed = sscanf(command, "%63s %d %1023s", cmd_name, &sample_num, raw_dir);
+
+    if (parsed == 3 && strcmp(cmd_name, "restore") == 0 && raw_dir[0] != '/') {
+        char current_dir[2048];
+        if (getcwd(current_dir, sizeof(current_dir)) != NULL) {
+            len = snprintf(line, sizeof(line), "restore %d %s/%s\n", sample_num, current_dir, raw_dir);
+        } else {
+            len = snprintf(line, sizeof(line), "%s\n", command);
+        }
+    } else {
+        len = snprintf(line, sizeof(line), "%s\n", command);
+    }
+
+    if (len < 0 || (size_t)len >= sizeof(line)) {
+        fprintf(stderr, "command is too long\n");
+        close(ctl_fd);
         return 1;
     }
-    close(ctl);
+
+    if (write(ctl_fd, line, (size_t)len) != len) {
+        perror("write");
+        close(ctl_fd);
+        return 1;
+    }
+    close(ctl_fd);
 
     struct sigaction sa;
     memset(&sa, 0, sizeof(sa));
     sa.sa_handler = OnAlarm;
     sigaction(SIGALRM, &sa, NULL);
     alarm(3);
-    int reply = open(reply_path, O_RDONLY);
+    int reply_fd = open(reply_path, O_RDONLY);
     alarm(0);
-    if (reply < 0) {
+    if (reply_fd < 0) {
         fprintf(stderr, "no answer from daemon\n");
         return 1;
     }
 
-    char buf[4096];
-    ssize_t n;
-    while ((n = read(reply, buf, sizeof(buf))) > 0)
-        fwrite(buf, 1, n, stdout);
-    close(reply);
+    char buffer[4096];
+    ssize_t bytes_read = 0;
+    while ((bytes_read = read(reply_fd, buffer, sizeof(buffer))) > 0) {
+        fwrite(buffer, 1, (size_t)bytes_read, stdout);
+    }
+    close(reply_fd);
     return 0;
 }

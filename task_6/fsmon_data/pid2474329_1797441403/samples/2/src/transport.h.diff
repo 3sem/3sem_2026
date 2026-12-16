@@ -1,0 +1,17 @@
+--- /dev/null	2026-12-13 19:17:54.138000225 +0300
++++ "/home/kramer/repos/Operation Systems 3 sem tasks/Operation_systems-tasks/task_5/src/transport.h"	2026-12-16 19:08:08.977741272 +0300
+@@ -0,0 +1,13 @@
++#ifndef TRANSPORT_H
++#define TRANSPORT_H
++
++#include <sys/types.h>
++
++#define MAX_MESSAGE 4096
++
++int SetupSignals(void);
++pid_t GetPartner(void);
++void SetPartner(pid_t pid);
++int SendMessage(const char *text);
++
++#endif
+\ No newline at end of file

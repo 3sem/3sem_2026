@@ -1,0 +1,11 @@
+--- /dev/null	2026-12-13 19:17:54.138000225 +0300
++++ "/home/kramer/repos/Operation Systems 3 sem tasks/Operation_systems-tasks/task_5/CMakeLists.txt"	2026-12-11 00:12:13.000000000 +0300
+@@ -0,0 +1,8 @@
++cmake_minimum_required(VERSION 3.10)
++project(signal_chat C)
++
++set(CMAKE_C_STANDARD 11)
++add_compile_options(-Wall -Wextra)
++add_compile_definitions(_GNU_SOURCE)
++
++add_executable(chat src/main.c src/transport.c)

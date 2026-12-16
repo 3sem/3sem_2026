@@ -1,0 +1,1 @@
+/usr/bin/cc -Wl,--dependency-file=CMakeFiles/fsmon.dir/link.d CMakeFiles/fsmon.dir/src/main.c.o CMakeFiles/fsmon.dir/src/monitor.c.o CMakeFiles/fsmon.dir/src/backup.c.o CMakeFiles/fsmon.dir/src/util.c.o -o fsmon

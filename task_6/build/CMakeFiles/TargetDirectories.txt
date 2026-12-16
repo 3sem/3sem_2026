@@ -1,0 +1,3 @@
+/home/kramer/repos/Operation Systems 3 sem tasks/Operation_systems-tasks/task_6/build/CMakeFiles/fsmon.dir
+/home/kramer/repos/Operation Systems 3 sem tasks/Operation_systems-tasks/task_6/build/CMakeFiles/edit_cache.dir
+/home/kramer/repos/Operation Systems 3 sem tasks/Operation_systems-tasks/task_6/build/CMakeFiles/rebuild_cache.dir

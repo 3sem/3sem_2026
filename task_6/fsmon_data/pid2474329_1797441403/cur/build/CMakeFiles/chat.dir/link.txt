@@ -1,0 +1,1 @@
+/usr/bin/cc -Wl,--dependency-file=CMakeFiles/chat.dir/link.d CMakeFiles/chat.dir/src/main.c.o CMakeFiles/chat.dir/src/transport.c.o -o chat
