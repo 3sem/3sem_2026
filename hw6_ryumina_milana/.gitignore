@@ -1,0 +1,21 @@
+# Скомпилированные файлы
+*.o
+*.out
+monitor_daemon
+
+# Логи
+debug.log
+*.log
+
+# Временные файлы
+*.swp
+*~
+
+# Папки IDE
+.vscode/
+.cache/
+
+# Бекапы и тестовые файлы (если они создаются в папке проекта)
+/tmp/daemon_backups/
+input.txt
+output.txt
