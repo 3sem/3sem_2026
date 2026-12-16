@@ -27,8 +27,10 @@ errorCode_t cleanBenchmark(Benchmark *bench);
 errorCode_t initBenchmark(Benchmark *bench, size_t count);
 errorCode_t findReadyPipes(Benchmark *bench, int readyCount,
                            struct epoll_event *events, size_t *ready);
-errorCode_t runIterations(Benchmark *bench, int iterations, int readyCount);
-errorCode_t runBenchmark(bool useEpoll, size_t count, size_t readyCount);
+void prepareGroups(size_t *groups, size_t count, size_t readyCount);
+errorCode_t runIterations(Benchmark *bench, int readyCount, const size_t *groups);
+errorCode_t runBenchmark(bool useEpoll, size_t count, size_t readyCount,
+                         const size_t *groups);
 errorCode_t runComparison(size_t count, size_t readyCount);
 
 #endif

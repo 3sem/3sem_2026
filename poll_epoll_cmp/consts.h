@@ -10,6 +10,7 @@ typedef enum errorCode_t {
     errWRITE,
     errEVENT,
     errCLOSE,
+    errALLOC,
 } errorCode_t;
 
 enum {

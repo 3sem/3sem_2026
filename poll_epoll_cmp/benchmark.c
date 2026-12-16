@@ -103,22 +103,38 @@ errorCode_t findReadyPipes(Benchmark *bench, int readyCount,
     return errEVENT;
 }
 
-errorCode_t runIterations(Benchmark *bench, int iterations, int readyCount) {
+void prepareGroups(size_t *groups, size_t count, size_t readyCount) {
+    size_t indices[count];
+    for (size_t i = 0; i < count; ++i) {
+        indices[i] = i;
+    }
+
+    srand(RANDOM_SEED);
+    for (int iteration = 0; iteration < ITERATIONS; ++iteration) {
+        for (size_t i = 0; i < readyCount; ++i) {
+            size_t selected = i + (size_t)rand() % (count - i);
+            size_t index = indices[selected];
+            indices[selected] = indices[i];
+            indices[i] = index;
+            *groups++ = index;
+        }
+    }
+}
+
+errorCode_t runIterations(Benchmark *bench, int readyCount, const size_t *groups) {
     size_t ready[readyCount];
     struct epoll_event events[readyCount];
+    bool written[MAX_PIPES] = {false};
 
-    for (int iteration = 0; iteration < iterations; ++iteration) {
-        size_t first = (size_t)rand() % bench->count;
-        size_t index = first;
+    for (int iteration = 0; iteration < ITERATIONS; ++iteration) {
         char byte = 'x';
         for (int i = 0; i < readyCount; ++i) {
+            size_t index = *groups++;
             if (write(bench->pipes[index].writeFd, &byte, 1) != 1) {
                 perror("write");
                 return errWRITE;
             }
-            if (++index == bench->count) {
-                index = 0;
-            }
+            written[index] = true;
         }
 
         errorCode_t result = findReadyPipes(bench, readyCount, events, ready);
@@ -127,12 +143,12 @@ errorCode_t runIterations(Benchmark *bench, int iterations, int readyCount) {
         }
 
         for (int i = 0; i < readyCount; ++i) {
-            index = ready[i];
-            size_t offset = index >= first ? index - first : bench->count - first + index;
-            if (index >= bench->count || offset >= (size_t)readyCount) {
+            size_t index = ready[i];
+            if (index >= bench->count || !written[index]) {
                 fprintf(stderr, "Incorrect ready descriptor\n");
                 return errEVENT;
             }
+            written[index] = false;
             if (read(bench->pipes[index].readFd, &byte, 1) != 1 || byte != 'x') {
                 fprintf(stderr, "Incorrect data\n");
                 return errREAD;
@@ -143,22 +159,18 @@ errorCode_t runIterations(Benchmark *bench, int iterations, int readyCount) {
     return errSUCCESS;
 }
 
-errorCode_t runBenchmark(bool useEpoll, size_t count, size_t readyCount) {
-    assert(count > 0 && count <= MAX_PIPES);
-    assert(readyCount > 0 && readyCount <= count);
-
+errorCode_t runBenchmark(bool useEpoll, size_t count, size_t readyCount,
+                         const size_t *groups) {
     Benchmark bench = { .epollFd = INIT_FD, .useEpoll = useEpoll };
     errorCode_t result = initBenchmark(&bench, count);
 
     if (result == errSUCCESS) {
-        srand(RANDOM_SEED);
-        result = runIterations(&bench, ITERATIONS, (int)readyCount);
+        result = runIterations(&bench, (int)readyCount, groups);
     }
 
     if (result == errSUCCESS) {
-        srand(RANDOM_SEED);
         uint64_t start = getTimeNs();
-        result = runIterations(&bench, ITERATIONS, (int)readyCount);
+        result = runIterations(&bench, (int)readyCount, groups);
         uint64_t elapsed = getTimeNs() - start;
 
         if (result == errSUCCESS) {
@@ -173,16 +185,28 @@ errorCode_t runBenchmark(bool useEpoll, size_t count, size_t readyCount) {
 }
 
 errorCode_t runComparison(size_t count, size_t readyCount) {
+    assert(count > 0 && count <= MAX_PIPES);
+    assert(readyCount > 0 && readyCount <= count);
+
+    size_t *groups = malloc(ITERATIONS * readyCount * sizeof(*groups));
+    if (!groups) {
+        perror("malloc groups");
+        return errALLOC;
+    }
+    prepareGroups(groups, count, readyCount);
+
+    errorCode_t result = errSUCCESS;
     for (int repeat = 0; repeat < REPEATS; ++repeat) {
         bool firstEpoll = repeat % 2 != 0;
-        errorCode_t result = runBenchmark(firstEpoll, count, readyCount);
+        result = runBenchmark(firstEpoll, count, readyCount, groups);
         if (result != errSUCCESS) {
-            return result;
+            break;
         }
-        result = runBenchmark(!firstEpoll, count, readyCount);
+        result = runBenchmark(!firstEpoll, count, readyCount, groups);
         if (result != errSUCCESS) {
-            return result;
+            break;
         }
     }
-    return errSUCCESS;
+    free(groups);
+    return result;
 }
