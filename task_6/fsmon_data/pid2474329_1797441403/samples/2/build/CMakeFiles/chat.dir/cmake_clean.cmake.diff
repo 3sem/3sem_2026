@@ -1,0 +1,17 @@
+--- /dev/null	2026-12-13 19:17:54.138000225 +0300
++++ "/home/kramer/repos/Operation Systems 3 sem tasks/Operation_systems-tasks/task_5/build/CMakeFiles/chat.dir/cmake_clean.cmake"	2026-12-16 19:11:40.213780288 +0300
+@@ -0,0 +1,14 @@
++file(REMOVE_RECURSE
++  "CMakeFiles/chat.dir/link.d"
++  "CMakeFiles/chat.dir/src/main.c.o"
++  "CMakeFiles/chat.dir/src/main.c.o.d"
++  "CMakeFiles/chat.dir/src/transport.c.o"
++  "CMakeFiles/chat.dir/src/transport.c.o.d"
++  "chat"
++  "chat.pdb"
++)
++
++# Per-language clean rules from dependency scanning.
++foreach(lang C)
++  include(CMakeFiles/chat.dir/cmake_clean_${lang}.cmake OPTIONAL)
++endforeach()

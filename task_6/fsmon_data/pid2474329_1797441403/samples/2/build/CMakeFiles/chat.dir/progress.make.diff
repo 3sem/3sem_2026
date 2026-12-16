@@ -1,0 +1,7 @@
+--- /dev/null	2026-12-13 19:17:54.138000225 +0300
++++ "/home/kramer/repos/Operation Systems 3 sem tasks/Operation_systems-tasks/task_5/build/CMakeFiles/chat.dir/progress.make"	2026-12-16 19:11:40.213780288 +0300
+@@ -0,0 +1,4 @@
++CMAKE_PROGRESS_1 = 1
++CMAKE_PROGRESS_2 = 2
++CMAKE_PROGRESS_3 = 3
++
