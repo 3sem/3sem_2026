@@ -56,17 +56,31 @@ void send_file_to_client(void *arg) {
     }
 
     pthread_mutex_lock(&cl->rx_mutex);//Блокирует личный мьютекс клиента 
+    int send_ok = 0; //флаг того, прошёл ли ответ клиенту без сбоев (1 — всё дошло целиком, 0 — связь или чтение оборвались
     if (write(cl->rx_fd, &file_size, sizeof(file_size)) == sizeof(file_size) && file) {
-        char buffer[BUFFER_SIZE];
-        size_t bytes_read;
-        //3. Если файл открылся — в цикле читает по 4 КБ (fread) и пишет в трубу (write).
-        while ((bytes_read = fread(buffer, 1, sizeof(buffer), file)) > 0) {
-            if (write(cl->rx_fd, buffer, bytes_read) < 0) break;
+        if (!file) {
+            send_ok = 1; // Штатно сообщили клиенту, что файла нет (-1)
+        }
+        else {
+            char buffer[BUFFER_SIZE];
+            size_t total_sent = 0;
+            while (total_sent < (size_t)file_size) { //пока все не прочитали - читаем и считаем кол-во прочитанных
+                size_t bytes_read = fread(buffer, 1, sizeof(buffer), file);
+                if (bytes_read == 0) break;
+                if (write(cl->rx_fd, buffer, bytes_read) != (ssize_t)bytes_read) break;
+                total_sent += bytes_read;
+            }
+            send_ok = (total_sent == (size_t)file_size); //если смогли все из файла отправить, то успех, иначе 0
         }
     }
     if (file) fclose(file);
 
+
     cl->active_tasks--; //опа минус задача
+     if (!send_ok) { //то если неуспех случился
+        // Поток данных нарушен — помечаем клиента на отключение, чтобы не рассинхронизировать протокол
+        cl->disconnect_pending = 1;
+    }
     int should_cleanup = (cl->active_tasks == 0 && cl->disconnect_pending); // Если задач больше нет (0) и висел флаг disconnect_pending — подчищает слот клиента.
     pthread_mutex_unlock(&cl->rx_mutex);
 
