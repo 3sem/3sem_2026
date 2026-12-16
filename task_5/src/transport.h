@@ -5,9 +5,9 @@
 
 #define MAX_MESSAGE 4096
 
-void SetupSignals(void);
+int SetupSignals(void);
 pid_t GetPartner(void);
 void SetPartner(pid_t pid);
-int SendMessage(const char* text);
+int SendMessage(const char *text);
 
 #endif
