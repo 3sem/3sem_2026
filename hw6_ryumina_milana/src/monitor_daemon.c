@@ -1,11 +1,12 @@
 #include "common_defs.h"
 
-static volatile sig_atomic_t running = 1;
-static MonitorState *g_state = NULL;
-static int fifo_fd = -1;
+static volatile sig_atomic_t running = 1;   // флаг «живём»; пишется из signal_handler
+static MonitorState *g_state = NULL;        // чтобы handler мог логировать
+static int fifo_fd = -1;                    // дескриптор FIFO (только в -d)
 
 /* ================= signals / daemon ================= */
 
+// SIGTERM/SIGINT -> ставим running=0, цикл while(running) выходит
 void signal_handler(int sig)
 {
     (void)sig;
@@ -14,7 +15,12 @@ void signal_handler(int sig)
         fprintf(stderr, "Received signal, shutting down\n");
 }
 
-/* п.8: короткая версия */
+/* п.8: короткая версия.
+   fork: родитель умирает, ребёнок продолжает.
+   setsid -> новая сессия (отвязка от терминала).
+   chdir("/") -> не держим CWD.
+   close(0/1/2) -> отвязка stdio.
+   SIGHUP/SIGPIPE игнор, SIGTERM/SIGINT -> handler. */
 void daemonize(void)
 {
     pid_t pid = fork();
@@ -35,6 +41,7 @@ void daemonize(void)
 
 /* ================= /proc ================= */
 
+/* readlink /proc/<pid>/cwd -> путь. NULL, если процесса нет/cwd не читается */
 char* get_process_cwd(pid_t pid)
 {
     static char cwd_path[MAX_PATH_LEN];
@@ -52,6 +59,8 @@ char* get_process_cwd(pid_t pid)
 
 /* ================= state ================= */
 
+/* заполняем MonitorState начальными значениями.
+   monitored_dir = strdup(cwd) — освобождается в cleanup_monitor_state. */
 int init_monitor_state(MonitorState *state, pid_t pid)
 {
     state->monitored_pid     = pid;
@@ -80,6 +89,8 @@ void cleanup_monitor_state(MonitorState *state)
 
 /* ================= IPC ================= */
 
+/* mkfifo если нет + open(O_RDONLY|O_NONBLOCK).
+   stat() перед mkfifo — чтобы пережить остаток FIFO после SIGKILL. */
 int init_ipc(void)
 {
     struct stat st;
@@ -95,6 +106,7 @@ int init_ipc(void)
     return 0;
 }
 
+// close + unlink FIFO (при штатном завершении)
 void cleanup_ipc(void)
 {
     if (fifo_fd >= 0) { close(fifo_fd); fifo_fd = -1; }
@@ -116,11 +128,12 @@ int read_and_dispatch(MonitorState *state)
     char buf[MAX_CMD_LEN] = "";
     ssize_t n = read(fifo_fd, buf, sizeof(buf) - 1);
     if (n <= 0) {
-        if (n < 0 && errno == EAGAIN) return 0;
+        if (n < 0 && errno == EAGAIN) return 0;   // пусто — не страшно
         return 0;
     }
     buf[n] = '\0';
 
+    // обрезаем хвостовые \n \r пробелы
     size_t l = strlen(buf);
     while (l > 0 && (buf[l-1] == '\n' || buf[l-1] == '\r' || buf[l-1] == ' '))
         buf[--l] = '\0';
@@ -181,6 +194,8 @@ int read_and_dispatch(MonitorState *state)
 
 /* ================= main loops ================= */
 
+/* -d: init_ipc, full backup, цикл:
+   read_and_dispatch (команды из FIFO) + sample++ + incremental + nanosleep */
 int run_daemon(MonitorState *state)
 {
     g_state = state;
@@ -214,6 +229,9 @@ int run_daemon(MonitorState *state)
     return 0;
 }
 
+/* -i / без флага: полный бекап, потом цикл select(stdin, timeout).
+   timeout = sample_period_ms -> если тишина, авто-семпл.
+   иначе читаем строку: quit/status/sample/restore/show/<N>. */
 int run_interactive(MonitorState *state)
 {
     fprintf(stderr, "[interactive] PID=%d, dir=%s\n",
@@ -238,6 +256,7 @@ int run_interactive(MonitorState *state)
     sleep_time.tv_nsec = (state->sample_period_ms % 1000) * 1000000L;
 
     while (running) {
+        // select с таймаутом: ждём stdin, но не дольше sample_period_ms
         fd_set rfds;
         struct timeval tv;
         FD_ZERO(&rfds);
@@ -248,6 +267,7 @@ int run_interactive(MonitorState *state)
         int ret = select(STDIN_FILENO + 1, &rfds, NULL, NULL, &tv);
 
         if (ret > 0 && FD_ISSET(STDIN_FILENO, &rfds)) {
+            // есть ввод — читаем строку
             if (fgets(input, sizeof(input), stdin) == NULL) break;
 
             size_t l = strlen(input);
@@ -264,6 +284,7 @@ int run_interactive(MonitorState *state)
                 continue;
             }
             if (strcmp(input, "sample") == 0 || l == 0) {
+                // "sample" или просто Enter — ручной семпл
                 state->current_sample++;
                 int changed = create_incremental_backup(state);
                 printf("[sample %d] %d file(s) changed\n",
@@ -291,6 +312,7 @@ int run_interactive(MonitorState *state)
                 continue;
             }
             if (sscanf(input, "%d", &val) == 1) {
+                // <N> — откат всей директории на N
                 if (val < 0 || val > state->current_sample) {
                     printf("[N] invalid sample %d (current %d)\n",
                            val, state->current_sample);
@@ -308,6 +330,7 @@ int run_interactive(MonitorState *state)
             }
             printf("Unknown command: %s\n", input);
         } else if (ret == 0) {
+            // таймаут: авто-семпл (то же, что Enter)
             state->current_sample++;
             int changed = create_incremental_backup(state);
             if (changed > 0)
