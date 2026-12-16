@@ -73,81 +73,116 @@ errorCode_t initBenchmark(Benchmark *bench, size_t count) {
     return errSUCCESS;
 }
 
-errorCode_t findReadyPipe(Benchmark *bench, size_t *ready) {
+errorCode_t findReadyPipes(Benchmark *bench, int readyCount,
+                           struct epoll_event *events, size_t *ready) {
     if (bench->useEpoll) {
-        struct epoll_event event;
-        if (epoll_wait(bench->epollFd, &event, 1, 0) != 1) {
-            fprintf(stderr, "epoll_wait: expected one event\n");
+        if (epoll_wait(bench->epollFd, events, readyCount, 0) != readyCount) {
+            fprintf(stderr, "epoll_wait: incorrect event count\n");
             return errEPOLL;
         }
-        *ready = event.data.u32;
+        for (int i = 0; i < readyCount; ++i) {
+            ready[i] = events[i].data.u32;
+        }
         return errSUCCESS;
     }
 
-    if (poll(bench->fds, bench->count, 0) != 1) {
-        fprintf(stderr, "poll: expected one event\n");
+    if (poll(bench->fds, bench->count, 0) != readyCount) {
+        fprintf(stderr, "poll: incorrect event count\n");
         return errPOLL;
     }
+    int found = 0;
     for (size_t i = 0; i < bench->count; ++i) {
         if (bench->fds[i].revents & POLLIN) {
-            *ready = i;
-            return errSUCCESS;
+            ready[found++] = i;
+            if (found == readyCount) {
+                return errSUCCESS;
+            }
         }
     }
     fprintf(stderr, "poll: no readable pipe\n");
     return errEVENT;
 }
 
-errorCode_t runIterations(Benchmark *bench, long iterations) {
-    for (long iteration = 0; iteration < iterations; ++iteration) {
-        size_t selected = (size_t)rand() % bench->count;
+errorCode_t runIterations(Benchmark *bench, int iterations, int readyCount) {
+    size_t ready[readyCount];
+    struct epoll_event events[readyCount];
+
+    for (int iteration = 0; iteration < iterations; ++iteration) {
+        size_t first = (size_t)rand() % bench->count;
+        size_t index = first;
         char byte = 'x';
-        if (write(bench->pipes[selected].writeFd, &byte, 1) != 1) {
-            perror("write");
-            return errWRITE;
+        for (int i = 0; i < readyCount; ++i) {
+            if (write(bench->pipes[index].writeFd, &byte, 1) != 1) {
+                perror("write");
+                return errWRITE;
+            }
+            if (++index == bench->count) {
+                index = 0;
+            }
         }
 
-        size_t ready;
-        errorCode_t result = findReadyPipe(bench, &ready);
+        errorCode_t result = findReadyPipes(bench, readyCount, events, ready);
         if (result != errSUCCESS) {
             return result;
         }
-        if (ready != selected) {
-            fprintf(stderr, "Incorrect ready descriptor\n");
-            return errEVENT;
-        }
-        if (read(bench->pipes[ready].readFd, &byte, 1) != 1 || byte != 'x') {
-            fprintf(stderr, "Incorrect data\n");
-            return errREAD;
+
+        for (int i = 0; i < readyCount; ++i) {
+            index = ready[i];
+            size_t offset = index >= first ? index - first : bench->count - first + index;
+            if (index >= bench->count || offset >= (size_t)readyCount) {
+                fprintf(stderr, "Incorrect ready descriptor\n");
+                return errEVENT;
+            }
+            if (read(bench->pipes[index].readFd, &byte, 1) != 1 || byte != 'x') {
+                fprintf(stderr, "Incorrect data\n");
+                return errREAD;
+            }
         }
     }
 
     return errSUCCESS;
 }
 
-errorCode_t runBenchmark(bool useEpoll, size_t count) {
+errorCode_t runBenchmark(bool useEpoll, size_t count, size_t readyCount) {
     assert(count > 0 && count <= MAX_PIPES);
+    assert(readyCount > 0 && readyCount <= count);
 
     Benchmark bench = { .epollFd = INIT_FD, .useEpoll = useEpoll };
     errorCode_t result = initBenchmark(&bench, count);
 
     if (result == errSUCCESS) {
         srand(RANDOM_SEED);
-        result = runIterations(&bench, WARMUP_ITERATIONS);
+        result = runIterations(&bench, ITERATIONS, (int)readyCount);
     }
 
     if (result == errSUCCESS) {
         srand(RANDOM_SEED);
         uint64_t start = getTimeNs();
-        result = runIterations(&bench, ITERATIONS);
+        result = runIterations(&bench, ITERATIONS, (int)readyCount);
         uint64_t elapsed = getTimeNs() - start;
 
         if (result == errSUCCESS) {
-            printf("%s,%zu,%ld,%" PRIu64 ",%.3f\n", useEpoll ? "epoll" : "poll",
-                   count, (long)ITERATIONS, elapsed, (double)elapsed / ITERATIONS);
+            printf("%s,%zu,%zu,%d,%" PRIu64 ",%.3f\n",
+                   useEpoll ? "epoll" : "poll", count, readyCount,
+                   ITERATIONS, elapsed, (double)elapsed / ITERATIONS);
         }
     }
 
     errorCode_t cleanupResult = cleanBenchmark(&bench);
     return result == errSUCCESS ? cleanupResult : result;
+}
+
+errorCode_t runComparison(size_t count, size_t readyCount) {
+    for (int repeat = 0; repeat < REPEATS; ++repeat) {
+        bool firstEpoll = repeat % 2 != 0;
+        errorCode_t result = runBenchmark(firstEpoll, count, readyCount);
+        if (result != errSUCCESS) {
+            return result;
+        }
+        result = runBenchmark(!firstEpoll, count, readyCount);
+        if (result != errSUCCESS) {
+            return result;
+        }
+    }
+    return errSUCCESS;
 }
