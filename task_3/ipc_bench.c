@@ -158,7 +158,6 @@ void run_shm(const char *file_in, const char *file_out, size_t buf_size) {
         struct sembuf signal_full = {1, 1, 0};
 
         while (1) {
-            /* Получатель должен закончить запись предыдущего блока в файл. */
             semop(semid, &wait_empty, 1);
 
             ssize_t bytes = read(fd_in, shm->data, buf_size);
