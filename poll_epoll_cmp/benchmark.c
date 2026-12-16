@@ -121,12 +121,13 @@ void prepareGroups(size_t *groups, size_t count, size_t readyCount) {
     }
 }
 
-errorCode_t runIterations(Benchmark *bench, int readyCount, const size_t *groups) {
+errorCode_t runIterations(Benchmark *bench, int readyCount, const size_t *groups,
+                          int iterations) {
     size_t ready[readyCount];
     struct epoll_event events[readyCount];
     bool written[MAX_PIPES] = {false};
 
-    for (int iteration = 0; iteration < ITERATIONS; ++iteration) {
+    for (int iteration = 0; iteration < iterations; ++iteration) {
         char byte = 'x';
         for (int i = 0; i < readyCount; ++i) {
             size_t index = *groups++;
@@ -165,12 +166,12 @@ errorCode_t runBenchmark(bool useEpoll, size_t count, size_t readyCount,
     errorCode_t result = initBenchmark(&bench, count);
 
     if (result == errSUCCESS) {
-        result = runIterations(&bench, (int)readyCount, groups);
+        result = runIterations(&bench, (int)readyCount, groups, WARMUP_ITERATIONS);
     }
 
     if (result == errSUCCESS) {
         uint64_t start = getTimeNs();
-        result = runIterations(&bench, (int)readyCount, groups);
+        result = runIterations(&bench, (int)readyCount, groups, ITERATIONS);
         uint64_t elapsed = getTimeNs() - start;
 
         if (result == errSUCCESS) {
