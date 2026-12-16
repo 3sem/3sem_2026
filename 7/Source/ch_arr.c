@@ -51,7 +51,7 @@ int add_ch(ch_arr_t *ch_arr, ch_t *ch){
 void destroy_ch_arr(ch_arr_t *ch_arr){
     if (!ch_arr) return;
 
-    for (int ch_i = 0; ch_i < ch_arr->capacity; ch_i++){
+    for (int ch_i = 0; ch_i < ch_arr->size; ch_i++){
         disconnect_channel(ch_arr->arr[ch_i]);
     }
 

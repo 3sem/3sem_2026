@@ -1,5 +1,3 @@
-#ifdef FIFO
-
 #include "FIFO.h"
 
 #include <stdio.h>
@@ -66,6 +64,8 @@ ch_t *connect_channel (const char *tx_path, const char *rx_path){
         return 0;
     }
 
+    ch->is_closed = 0;
+
     ch->ops   = &default_channel_ops;
     
     ch->ops->open_write_ch(ch);
@@ -101,6 +101,3 @@ void open_write_ch(ch_t *ch){
 void close_write_ch(ch_t *ch){
     if (ch > 0) close(ch->tx_ch);
 }
-
-
-#endif

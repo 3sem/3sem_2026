@@ -20,6 +20,8 @@ struct Channel {
     char *rx_path;
     char *tx_path;
 
+    int is_closed;
+
     pid_t pid;
 
     const ChannelOps *ops;
@@ -41,4 +43,5 @@ ch_t *connect_channel (const char *tx_path, const char *rx_path);
 void disconnect_channel(ch_t *ch);
 
 void send_ser_ans(ch_t *ch, buffer_t *buffer, const char *source);
+
 #endif

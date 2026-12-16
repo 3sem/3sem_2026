@@ -1,7 +1,6 @@
 #include "sys_v_queue.h"
 #include "FIFO.h"
 
-
 #include <sys/msg.h>
 #include <stdlib.h>
 #include <unistd.h>
