@@ -27,3 +27,16 @@ target_include_directories(daemon PRIVATE include)
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(daemon PRIVATE -Wall -Wextra -Wpedantic)
 endif()
+
+option(BUILD_TESTING "Enable integration tests" OFF)
+if(BUILD_TESTING)
+    enable_testing()
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_test(
+        NAME restore_previous_samples
+        COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/restore_previous_samples_test.py"
+                "$<TARGET_FILE:daemon>"
+    )
+    set_tests_properties(restore_previous_samples PROPERTIES TIMEOUT 30)
+endif()
