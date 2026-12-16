@@ -1,4 +1,8 @@
+#ifdef __linux__
+#define _GNU_SOURCE
+#endif
 #include "common.h"
+#include <limits.h>
 #include <sys/stat.h>
 
 static char directory[] = "/tmp/task3-XXXXXX";
@@ -29,6 +33,23 @@ int main(int argc, char **argv)
     int writer = open(path, O_WRONLY | O_NONBLOCK);
     if (writer == -1)
         fail("open FIFO writer");
+#ifdef F_SETPIPE_SZ
+    const char *setting = getenv("FIFO_BYTES");
+    if (setting) {
+        char *end;
+        errno = 0;
+        long bytes = strtol(setting, &end, 10);
+        if (errno || !*setting || *end || bytes < 1 || bytes > INT_MAX) {
+            errno = EINVAL;
+            fail("FIFO_BYTES");
+        }
+        if (fcntl(writer, F_SETPIPE_SZ, (int)bytes) == -1)
+            fail("F_SETPIPE_SZ");
+    }
+    int capacity = fcntl(writer, F_GETPIPE_SZ);
+    if (capacity == -1) fail("F_GETPIPE_SZ");
+    fprintf(stderr, "FIFO capacity: %d bytes\n", capacity);
+#endif
     if (fcntl(reader, F_SETFL, 0) == -1 || fcntl(writer, F_SETFL, 0) == -1)
         fail("fcntl");
     unsigned char *buffer = malloc(block_size);

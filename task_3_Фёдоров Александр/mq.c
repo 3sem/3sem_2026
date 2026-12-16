@@ -46,6 +46,7 @@ int main(int argc, char **argv)
     struct msqid_ds info;
     if (msgctl(queue, IPC_STAT, &info) == -1)
         fail("msgctl");
+    fprintf(stderr, "Queue capacity: %zu bytes\n", (size_t)info.msg_qbytes);
     size_t payload = block_size < info.msg_qbytes ? block_size : info.msg_qbytes;
     message = calloc(1, sizeof(*message) + payload);
     unsigned char *buffer = malloc(block_size);
