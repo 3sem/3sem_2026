@@ -98,9 +98,11 @@ static bool read_input(struct input* input,
         if (buffer[i] == '\n') {
             if (!input->line_too_long && memchr(input->line, '\0', input->line_size) == NULL) {
                 input->line[input->line_size] = '\0';
-                if (rx_fd != -1)
+                if (rx_fd != -1) {
+                    if (strcmp(input->line, "DISCONNECT") == 0)
+                        return false;
                     start_transfer(input->line, rx_fd);
-                else if (registrations->count == MAX_CLIENTS)
+                } else if (registrations->count == MAX_CLIENTS)
                     fputs("Client limit reached\n", stderr);
                 else if (register_client(input->line, &registrations->clients[registrations->count]))
                     ++registrations->count;

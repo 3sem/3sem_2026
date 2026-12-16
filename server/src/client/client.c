@@ -90,19 +90,21 @@ static bool receive_file(FILE* rx,
     }
 
     char buffer[4096];
+    bool success = true;
     while (remaining > 0) {
         const size_t chunk_size = remaining < sizeof(buffer) ? (size_t)remaining : sizeof(buffer);
         if (fread(buffer, 1, chunk_size, rx) != chunk_size) {
             fputs("File response ended before the advertised size\n", stderr);
             return false;
         }
-        if (fwrite(buffer, 1, chunk_size, output) != chunk_size) {
+        // Drain the response before disconnecting if the output write fails.
+        if (success && fwrite(buffer, 1, chunk_size, output) != chunk_size) {
             perror("write output file");
-            return false;
+            success = false;
         }
         remaining -= chunk_size;
     }
-    return true;
+    return success;
 }
 
 static bool download(const char* command_fifo,
@@ -124,8 +126,11 @@ static bool download(const char* command_fifo,
 
     char registration[128];
     const int size = snprintf(registration, sizeof(registration), "REGISTER %s %s\n", tx_path, rx_path);
-    const bool success = size > 0 && (size_t)size < sizeof(registration) && send_command(command_fifo, registration) &&
-                         wait_for_ack(rx) && send_command(tx_path, request) && receive_file(rx, output);
+    bool success = false;
+    if (size > 0 && (size_t)size < sizeof(registration) && send_command(command_fifo, registration) && wait_for_ack(rx)) {
+        success = send_command(tx_path, request) && receive_file(rx, output);
+        send_command(tx_path, "DISCONNECT\n");
+    }
     fclose(rx);
     return success;
 }
