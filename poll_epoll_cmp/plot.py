@@ -31,7 +31,7 @@ with (root / "summary.csv").open("w") as output:
         ax.errorbar(counts, medians, yerr=[lower, upper], marker="o", capsize=3, label=mode)
 
 ax.set(xlabel="Число наблюдаемых дескрипторов", ylabel="Время итерации, мкс",
-       title="poll и epoll: один готовый дескриптор")
+       title="poll и epoll: запись, поиск и чтение")
 ax.set_xscale("log")
 ax.set_yscale("log")
 ax.grid(alpha=0.25)

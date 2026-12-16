@@ -81,32 +81,44 @@ errorCode_t findReadyPipe(Benchmark *bench, size_t *ready) {
             return errEPOLL;
         }
         *ready = event.data.u32;
-    } else {
-        if (poll(bench->fds, bench->count, 0) != 1) {
-            fprintf(stderr, "poll: expected one event\n");
-            return errPOLL;
-        }
+        return errSUCCESS;
+    }
 
-        for (size_t i = 0; i < bench->count; ++i) {
-            if (bench->fds[i].revents & POLLIN) {
-                *ready = i;
-            }
+    if (poll(bench->fds, bench->count, 0) != 1) {
+        fprintf(stderr, "poll: expected one event\n");
+        return errPOLL;
+    }
+    for (size_t i = 0; i < bench->count; ++i) {
+        if (bench->fds[i].revents & POLLIN) {
+            *ready = i;
+            return errSUCCESS;
         }
     }
-    return errSUCCESS;
+    fprintf(stderr, "poll: no readable pipe\n");
+    return errEVENT;
 }
 
-errorCode_t runIterations(Benchmark *bench, long iterations, size_t selected) {
+errorCode_t runIterations(Benchmark *bench, long iterations) {
     for (long iteration = 0; iteration < iterations; ++iteration) {
-        size_t ready = bench->count;
-        errorCode_t result = findReadyPipe(bench, &ready);
+        size_t selected = (size_t)rand() % bench->count;
+        char byte = 'x';
+        if (write(bench->pipes[selected].writeFd, &byte, 1) != 1) {
+            perror("write");
+            return errWRITE;
+        }
 
+        size_t ready;
+        errorCode_t result = findReadyPipe(bench, &ready);
         if (result != errSUCCESS) {
             return result;
         }
         if (ready != selected) {
             fprintf(stderr, "Incorrect ready descriptor\n");
             return errEVENT;
+        }
+        if (read(bench->pipes[ready].readFd, &byte, 1) != 1 || byte != 'x') {
+            fprintf(stderr, "Incorrect data\n");
+            return errREAD;
         }
     }
 
@@ -121,41 +133,18 @@ errorCode_t runBenchmark(bool useEpoll, size_t count) {
 
     if (result == errSUCCESS) {
         srand(RANDOM_SEED);
-        size_t selected = (size_t)rand() % count;
-        char byte = 'x';
-        if (write(bench.pipes[selected].writeFd, &byte, 1) != 1) {
-            perror("write warmup");
-            result = errWRITE;
-        } else {
-            result = runIterations(&bench, WARMUP_ITERATIONS, selected);
-            if (read(bench.pipes[selected].readFd, &byte, 1) != 1 || byte != 'x') {
-                fprintf(stderr, "Incorrect warmup data\n");
-                result = errREAD;
-            }
-        }
+        result = runIterations(&bench, WARMUP_ITERATIONS);
     }
 
     if (result == errSUCCESS) {
         srand(RANDOM_SEED);
-        size_t selected = (size_t)rand() % count;
-        char byte = 'x';
-        if (write(bench.pipes[selected].writeFd, &byte, 1) != 1) {
-            perror("write");
-            result = errWRITE;
-        }
-        if (result == errSUCCESS) {
-            uint64_t start = getTimeNs();
-            result = runIterations(&bench, ITERATIONS, selected);
-            uint64_t elapsed = getTimeNs() - start;
+        uint64_t start = getTimeNs();
+        result = runIterations(&bench, ITERATIONS);
+        uint64_t elapsed = getTimeNs() - start;
 
-            if (read(bench.pipes[selected].readFd, &byte, 1) != 1 || byte != 'x') {
-                fprintf(stderr, "Incorrect data\n");
-                result = errREAD;
-            }
-            if (result == errSUCCESS) {
-                printf("%s,%zu,%ld,%" PRIu64 ",%.3f\n", useEpoll ? "epoll" : "poll",
-                       count, (long)ITERATIONS, elapsed, (double)elapsed / ITERATIONS);
-            }
+        if (result == errSUCCESS) {
+            printf("%s,%zu,%ld,%" PRIu64 ",%.3f\n", useEpoll ? "epoll" : "poll",
+                   count, (long)ITERATIONS, elapsed, (double)elapsed / ITERATIONS);
         }
     }
 
